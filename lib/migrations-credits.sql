@@ -116,6 +116,7 @@ begin
     delete from public.credit_operations where id = p_operation_id;
   end if;
 
+  -- 1) 有效期内的天数卡：不消耗任何余额，先判它，免费额度才能留到窗口结束后用。
   if p_code_hash is not null then
     select * into v_card from public.credit_codes where code_hash = p_code_hash for update;
     if not found or v_card.activated_at is null then
@@ -124,22 +125,30 @@ begin
     end if;
     if v_card.reward_type = 'days' and v_card.expires_at > now() then
       v_source := 'days';
-    elsif v_card.reward_type = 'credits' and v_card.remaining_credits > 0 then
-      update public.credit_codes set remaining_credits = remaining_credits - 1
-        where code_hash = p_code_hash;
-      v_source := 'card';
     end if;
   end if;
 
+  -- 2) 免费额度优先于次数卡：先把赠送的 5 次用完，再动付费余额。
   if v_source is null then
     select * into v_device from public.credit_devices where client_id = p_client_id for update;
-    if v_device.credits = 0 then
-      return query select false, 'INSUFFICIENT_CREDITS'::text, ''::text;
-      return;
+    if v_device.credits > 0 then
+      update public.credit_devices set credits = credits - 1, updated_at = now()
+        where client_id = p_client_id;
+      v_source := 'free';
     end if;
-    update public.credit_devices set credits = credits - 1, updated_at = now()
-      where client_id = p_client_id;
-    v_source := 'free';
+  end if;
+
+  -- 3) 次数卡余额：免费额度为 0 时才扣。
+  if v_source is null and p_code_hash is not null
+     and v_card.reward_type = 'credits' and v_card.remaining_credits > 0 then
+    update public.credit_codes set remaining_credits = remaining_credits - 1
+      where code_hash = p_code_hash;
+    v_source := 'card';
+  end if;
+
+  if v_source is null then
+    return query select false, 'INSUFFICIENT_CREDITS'::text, ''::text;
+    return;
   end if;
 
   insert into public.credit_operations (id, client_id, facts_hash, code_hash, source, status)

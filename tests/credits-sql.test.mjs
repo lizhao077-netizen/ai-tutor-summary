@@ -72,21 +72,47 @@ test("failed generation refunds once and permits retry", async () => {
   } finally { await db.close(); }
 });
 
+test("free credits are consumed before a credits card", async () => {
+  const db = await database();
+  const uuid = (prefix, n) => `${prefix}-cccc-4ccc-8ccc-${String(n).padStart(12, "0")}`;
+  try {
+    await db.query("insert into public.credit_codes(code_hash,reward_type,reward_value,remaining_credits) values($1,'credits',3,3)", [cardHash]);
+    await db.query("select * from public.activate_credit_code($1)", [cardHash]);
+    const first = await reserve(db, uuid("aaaaaaaa", 1), client, cardHash);
+    assert.equal(first.payment_source, "free");
+    assert.equal((await db.query("select credits from public.credit_devices where client_id=$1", [client])).rows[0].credits, 4);
+    assert.equal((await db.query("select remaining_credits from public.credit_codes where code_hash=$1", [cardHash])).rows[0].remaining_credits, 3);
+    for (let index = 2; index <= 5; index++) {
+      assert.equal((await reserve(db, uuid("aaaaaaaa", index), client, cardHash)).payment_source, "free");
+    }
+    assert.equal((await db.query("select credits from public.credit_devices where client_id=$1", [client])).rows[0].credits, 0);
+    const sixth = await reserve(db, uuid("aaaaaaaa", 6), client, cardHash);
+    assert.equal(sixth.payment_source, "card");
+    assert.equal((await db.query("select remaining_credits from public.credit_codes where code_hash=$1", [cardHash])).rows[0].remaining_credits, 2);
+  } finally { await db.close(); }
+});
+
 test("a redeemed card has one shared balance across devices", async () => {
   const db = await database();
+  const uuid = (prefix, n) => `${prefix}-dddd-4ddd-8ddd-${String(n).padStart(12, "0")}`;
   try {
     await db.query("insert into public.credit_codes(code_hash,reward_type,reward_value,remaining_credits) values($1,'credits',2,2)", [cardHash]);
     const activated = await db.query("select * from public.activate_credit_code($1)", [cardHash]);
     assert.equal(activated.rows[0].valid, true);
-    const first = await reserve(db, "cccccccc-cccc-4ccc-8ccc-cccccccccccc", client, cardHash);
-    const second = await reserve(db, "dddddddd-dddd-4ddd-8ddd-dddddddddddd", otherClient, cardHash);
+    for (let index = 1; index <= 5; index++) {
+      assert.equal((await reserve(db, uuid("aaaaaaaa", index), client, cardHash)).payment_source, "free");
+    }
+    const first = await reserve(db, uuid("aaaaaaaa", 9), client, cardHash);
     assert.equal(first.payment_source, "card");
-    assert.equal(second.payment_source, "card");
+    assert.equal((await db.query("select remaining_credits from public.credit_codes where code_hash=$1", [cardHash])).rows[0].remaining_credits, 1);
+    const second = await reserve(db, uuid("bbbbbbbb", 1), otherClient, cardHash);
+    assert.equal(second.payment_source, "free");
+    await db.query("update public.credit_devices set credits=0 where client_id=$1", [otherClient]);
+    const third = await reserve(db, uuid("bbbbbbbb", 2), otherClient, cardHash);
+    assert.equal(third.payment_source, "card");
     assert.equal((await db.query("select remaining_credits from public.credit_codes where code_hash=$1", [cardHash])).rows[0].remaining_credits, 0);
-    assert.equal(await finish(db, "cccccccc-cccc-4ccc-8ccc-cccccccccccc"), true);
-    assert.equal(await finish(db, "dddddddd-dddd-4ddd-8ddd-dddddddddddd", otherClient), true);
-    const fallback = await reserve(db, "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", client, cardHash);
-    assert.equal(fallback.payment_source, "free");
+    const exhausted = await reserve(db, uuid("bbbbbbbb", 3), otherClient, cardHash);
+    assert.equal(exhausted.reason, "INSUFFICIENT_CREDITS");
   } finally { await db.close(); }
 });
 
