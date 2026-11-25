@@ -51,3 +51,13 @@ ALTER TABLE subject_terms ENABLE ROW LEVEL SECURITY;
 -- 开启 RLS 但允许 service_role 全权限
 ALTER TABLE generation_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE action_logs ENABLE ROW LEVEL SECURITY;
+
+-- RLS 的 bypassrls 不等于表权限：service_role 仍需显式 GRANT，否则 PostgREST 返回
+-- 42501 permission denied for table。2026-11-25 在隔离测试库实测确认这一点。
+-- 不向 anon / authenticated 授权：服务端接口是唯一写入方。
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.generation_logs TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.action_logs TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.subject_terms TO service_role;
+GRANT USAGE, SELECT ON SEQUENCE public.generation_logs_id_seq TO service_role;
+GRANT USAGE, SELECT ON SEQUENCE public.action_logs_id_seq TO service_role;
+GRANT USAGE, SELECT ON SEQUENCE public.subject_terms_id_seq TO service_role;

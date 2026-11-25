@@ -6,7 +6,7 @@
     "dev": "next dev",
     "dev:clean": "node -e \"require('fs').rmSync('.next',{recursive:true,force:true})\" && npx next dev -p 3000",
     "build": "next build",
-    "test:credits": "node --test tests/credits-sql.test.mjs tests/issue-credit-codes.test.mjs",
+    "test:credits": "node --test tests/credits-sql.test.mjs tests/issue-credit-codes.test.mjs tests/base-schema-grants.test.mjs",
     "start": "next start",
     "lint": "next lint"
   },
