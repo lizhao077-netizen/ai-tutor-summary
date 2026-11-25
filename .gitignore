@@ -64,6 +64,10 @@ fankuishili.txt
 /prc/
 /xiaochengxu/
 
+# generated previews / QR / playwright artifacts (experiment reports are kept)
+/output/*
+!/output/*.md
+
 # workspace-side memory entrypoint (machine-specific absolute paths)
 /PROJECT_MEMORY.md
 
