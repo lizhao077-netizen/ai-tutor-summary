@@ -71,6 +71,15 @@ function mockGenerateRoute(chunks, calls) {
       } } } }),
     },
     "@/lib/search-sources": { extractSearchMetadata },
+    "@/lib/credits": {
+      creditsEnabled: () => false,
+      reserveCredit: async () => null,
+      finishCredit: async () => {},
+      getClientId: () => "test-client",
+      getCodeHash: () => null,
+      hashGenerationFacts: () => "test-facts",
+      isOperationId: () => false,
+    },
     "@/lib/writing-styles": { isValidStyleId: () => false, buildStyleInstruction: () => "" },
     "@/lib/input-mode": { QUICK_INPUT_MAX_CHARS: 3000 },
     "@/lib/understanding": {
@@ -81,7 +90,13 @@ function mockGenerateRoute(chunks, calls) {
 }
 
 const config = { CONFIG: { API: { generate: "https://test.invalid/api/generate" } } };
-const { streamGenerate } = loadTypeScript("ai-tutor-miniapp/services/api.ts", { "../utils/config": config });
+// utils/credits 是 .ts 副本，脚本加载器不做扩展名解析，这里直接桩掉计费头。
+const creditsStub = { creditHeaders: () => ({}), setCreditCode: () => {}, __esModule: true };
+const { streamGenerate } = loadTypeScript("ai-tutor-miniapp/services/api.ts", {
+  "../utils/config": config,
+  "../utils/credits": creditsStub,
+});
+
 
 async function receiveSse(parts) {
   const chunks = [];
