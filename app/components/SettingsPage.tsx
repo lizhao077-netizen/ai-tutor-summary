@@ -9,12 +9,16 @@ import { Button } from "./ui/Button";
 interface Props {
   studentNames: string;
   onStudentNamesChange: (v: string) => void;
+  contentConsent: boolean;
+  onContentConsentChange: (v: boolean) => void;
   onBack: () => void;
 }
 
 export default function SettingsPage({
   studentNames,
   onStudentNamesChange,
+  contentConsent,
+  onContentConsentChange,
   onBack,
 }: Props) {
 
@@ -31,7 +35,7 @@ export default function SettingsPage({
       {/* 学生信息管理 */}
       <SettingsPanel
         title="学生信息管理"
-        description="设置学生姓名，AI 将在语音修正时自动识别"
+        description="设置学生姓名，将在语音修正时自动识别"
       >
         <div>
           <label className="block text-xs text-muted-foreground mb-1.5">
@@ -48,10 +52,31 @@ export default function SettingsPage({
 
       {/* 学科术语 */}
       <SettingsPanel
-        title="AI 智能识别增强"
-        description="按学科分类管理术语，AI 将在语音修正时自动识别"
+        title="术语识别增强"
+        description="按学科分类管理术语，将在语音修正时自动识别"
       >
         <SubjectTermsManager />
+      </SettingsPanel>
+
+      {/* 内容改进偏好 */}
+      <SettingsPanel
+        title="帮助改进反馈质量"
+        description="保存生成稿和最终修改稿，用于优化反馈表达。关闭后不影响生成和复制。"
+      >
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-muted-foreground">{contentConsent ? "已开启" : "已关闭"}</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={contentConsent}
+            onClick={() => onContentConsentChange(!contentConsent)}
+            className={`relative h-6 w-11 rounded-full transition-colors ${contentConsent ? "bg-primary" : "bg-muted"}`}
+          >
+            <span
+              className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${contentConsent ? "left-[22px]" : "left-0.5"}`}
+            />
+          </button>
+        </div>
       </SettingsPanel>
 
       {/* 历史记录（占位） */}

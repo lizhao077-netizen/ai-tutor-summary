@@ -1,35 +1,97 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { ChevronRight, ClipboardPaste, Trash2 } from "lucide-react";
 import Header from "./components/Header";
 import InputArea from "./components/InputArea";
 import VoiceAIButtons from "./components/VoiceAIButtons";
-import SmartEnhanceBadge from "./components/SmartEnhanceBadge";
 import GenerateButton from "./components/GenerateButton";
-import ResultView from "./components/ResultView";
+import UnderstandingView from "./components/UnderstandingView";
+import DraftView from "./components/DraftView";
 import QuickActions from "./components/QuickActions";
+import WritingStyles from "./components/WritingStyles";
 import SettingsPage from "./components/SettingsPage";
+import TranscriptHelpSheet from "./components/TranscriptHelpSheet";
+import CreditPanel from "./components/CreditPanel";
 import Toast from "./components/Toast";
-import { Badge } from "./components/ui/Badge";
+import { type WritingStyleId, getStyleLabel } from "@/lib/writing-styles";
+import { getFeedbackSectionText, normalizeWechatFeedback, splitFeedbackDraft } from "@/lib/feedback-format";
+import { getTodayDateString, normalizeFeedbackSubject, withFeedbackDate } from "@/lib/feedback-date";
+import { sanitizeUnderstanding, type UnderstandingResult, type FocusId, type AudienceScope } from "@/lib/understanding";
+import {
+  TRANSCRIPT_INPUT_MAX_CHARS,
+  detectInputMode,
+  getInputCharBucket,
+  shouldWarnIncompleteTranscript,
+} from "@/lib/input-mode";
+import {
+  resolvePerformance,
+  updatePerformanceSelection,
+  type PerformanceSelections,
+  type PerformanceGroupKey,
+} from "@/lib/performance";
+import { type UnderstandingFieldKey } from "./components/UnderstandingFields";
+import { creditHeaders } from "@/lib/credit-client";
+import { newOperationId } from "@/lib/identity";
 import { Card, CardContent } from "./components/ui/Card";
 import { Separator } from "./components/ui/Separator";
 import {
   trackGenerate,
   trackGenerateComplete,
+  trackGenerateError,
   trackCopy,
   trackQuickAction,
   trackVoiceStart,
   trackVoiceEnd,
   trackAICorrect,
+  beginVoiceSession,
+  endVoiceSession,
+  getVoiceWasUsed,
+  resetVoiceUsed,
+  markVoiceSessionUsed,
+  trackTemplateSectionView,
+  trackTemplateSwipe,
+  trackTemplateSelect,
+  trackTemplateChange,
+  trackTemplateCancel,
+  trackValidInputStart,
+  trackUnderstandingSubmit,
+  trackUnderstandingSuccess,
+  trackUnderstandingFailed,
+  trackUnderstandingRetry,
+  trackGenerateWithoutUnderstanding,
+  trackUnderstandingCorrected,
+  trackPerformanceEdit,
+  trackTranscriptDetected,
+  trackTranscriptHelpOpen,
+  getContentConsent,
+  setContentConsent,
 } from "@/lib/analytics";
 
-interface Version {
-  id: number;
-  text: string;
-  label: string;
+type View = "home" | "understand" | "result" | "settings";
+
+/** Typed error for discriminating failure modes in analytics. */
+class GenerateError extends Error {
+  status: string;
+  constructor(message: string, status: string) {
+    super(message);
+    this.name = "GenerateError";
+    this.status = status;
+  }
 }
 
-type View = "home" | "result" | "settings";
+interface CopyRequest {
+  text: string;
+  generatedReference: string;
+  scope: "all" | "section";
+  sectionTitle?: string;
+}
+
+/** 原始记录的紧凑摘要（1~2 行）。 */
+function noteSummary(text: string): string {
+  const collapsed = text.replace(/\s+/g, " ").trim();
+  return collapsed.length > 60 ? `${collapsed.slice(0, 60)}…` : collapsed;
+}
 
 export default function Home() {
   // 视图
@@ -37,13 +99,14 @@ export default function Home() {
 
   // 输入
   const [input, setInput] = useState("");
-  const [homework, setHomework] = useState("");
-  const [nextClass, setNextClass] = useState("");
-  const [versions, setVersions] = useState<Version[]>([]);
+  const inputMode = detectInputMode(input);
+  const inputCharBucket = getInputCharBucket(input.trim().length);
+  const isTranscript = inputMode === "transcript";
+  const [lessonDate, setLessonDate] = useState(getTodayDateString);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const abortRef = useRef(false);
-  const versionIdRef = useRef(0);
+  const iterationRef = useRef(0);
 
   // 语音
   const [isRecording, setIsRecording] = useState(false);
@@ -60,6 +123,9 @@ export default function Home() {
 
   // Toast
   const [toast, setToast] = useState("");
+  const [creditPromptOpen, setCreditPromptOpen] = useState(false);
+  const [creditRefreshKey, setCreditRefreshKey] = useState(0);
+  const operationIdRef = useRef(newOperationId());
 
   // 学科检测
   const [detectedSubject, setDetectedSubject] = useState("");
@@ -67,12 +133,41 @@ export default function Home() {
 
   // 设置
   const [studentNames, setStudentNames] = useState("");
-  const [wordCount, setWordCount] = useState("");
+
+  // 内容保存需由用户在设置中主动开启。
+  const [contentConsent, setContentConsentUI] = useState(false);
+  const [transcriptHelpOpen, setTranscriptHelpOpen] = useState(false);
+
+  // 参考写法
+  const [selectedStyle, setSelectedStyle] = useState<WritingStyleId | null>(null);
+  const pageOpenTsRef = useRef(Date.now());
+  const transcriptDetectedRef = useRef(false);
+  const pastedTranscriptRef = useRef(false);
+  const confirmedShortTranscriptRef = useRef("");
+
+  // 三态流程：理解结果 / 反馈重点 / 补充说明
+  const [understanding, setUnderstanding] = useState<UnderstandingResult | null>(null);
+  const [focus, setFocus] = useState<FocusId | null>(null);
+  const [supplement, setSupplement] = useState("");
+  const [performanceSelections, setPerformanceSelections] = useState<PerformanceSelections>({});
+  const [performanceCustom, setPerformanceCustom] = useState("");
+  const [understandingLoading, setUnderstandingLoading] = useState(false);
+  const [understandingFailed, setUnderstandingFailed] = useState(false);
+  const originalUnderstandingRef = useRef<UnderstandingResult | null>(null);
+  const understoodSigRef = useRef("");
+  const feedbackSubject =
+    normalizeFeedbackSubject(understanding?.subject) || normalizeFeedbackSubject(detectedSubject);
+
+  // 三态流程：成品草稿
+  const [generatedText, setGeneratedText] = useState("");
+  const [draftText, setDraftText] = useState("");
+  const [factsDirty, setFactsDirty] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(false);
 
   // 初始化
   useEffect(() => {
     setStudentNames(localStorage.getItem("studentNames") || "");
-    setWordCount(localStorage.getItem("wordCount") || "");
+    setContentConsentUI(getContentConsent());
   }, []);
 
   // 学科自动检测
@@ -95,9 +190,63 @@ export default function Home() {
     return () => { if (detectTimer.current) clearTimeout(detectTimer.current); };
   }, [input]);
 
+  useEffect(() => {
+    if (isTranscript && !transcriptDetectedRef.current) {
+      transcriptDetectedRef.current = true;
+      trackTranscriptDetected(inputCharBucket);
+    } else if (!input.trim()) {
+      transcriptDetectedRef.current = false;
+    }
+  }, [input, inputCharBucket, isTranscript]);
+
   // localStorage 持久化
   const saveStudentNames = (v: string) => { setStudentNames(v); localStorage.setItem("studentNames", v); };
-  const saveWordCount = (v: string) => { setWordCount(v); localStorage.setItem("wordCount", v); };
+  const saveContentConsent = (v: boolean) => { setContentConsent(v); setContentConsentUI(v); };
+  const openTranscriptHelp = () => {
+    trackTranscriptHelpOpen();
+    setTranscriptHelpOpen(true);
+  };
+  const pasteFromClipboard = async () => {
+    try {
+      if (!navigator.clipboard?.readText) throw new Error("clipboard unavailable");
+      const clipboardText = await navigator.clipboard.readText();
+      if (!clipboardText.trim()) {
+        setToast("剪贴板里没有可粘贴的文字");
+        return;
+      }
+
+      const separator = input && !input.endsWith("\n") ? "\n" : "";
+      const combined = `${input}${separator}${clipboardText}`;
+      pastedTranscriptRef.current = true;
+      confirmedShortTranscriptRef.current = "";
+      setInput(combined.slice(0, TRANSCRIPT_INPUT_MAX_CHARS));
+      setToast(
+        combined.length > TRANSCRIPT_INPUT_MAX_CHARS
+          ? "内容超过 5 万字，已保留前 5 万字"
+          : "已粘贴到课堂记录",
+      );
+    } catch {
+      setToast("无法读取剪贴板，请长按输入框粘贴");
+    }
+  };
+  const clearInput = () => {
+    operationIdRef.current = newOperationId();
+    setInput("");
+    setUnderstanding(null);
+    setError("");
+    understoodSigRef.current = "";
+    originalUnderstandingRef.current = null;
+    pastedTranscriptRef.current = false;
+    confirmedShortTranscriptRef.current = "";
+    setToast("已清空课堂记录");
+  };
+  const handleInputChange = (value: string) => {
+    setInput(value);
+    if (!value.trim()) {
+      pastedTranscriptRef.current = false;
+      confirmedShortTranscriptRef.current = "";
+    }
+  };
 
   // 语音
   const startRecognitionSession = (): boolean => {
@@ -119,13 +268,14 @@ export default function Home() {
           interim += r[0].transcript;
         }
       }
-      setInput(baseInputRef.current + finalTextRef.current + interim);
+      setInput((baseInputRef.current + finalTextRef.current + interim).slice(0, TRANSCRIPT_INPUT_MAX_CHARS));
     };
 
     recognition.onend = () => {
       if (manualStopRef.current) {
         setIsRecording(false);
         trackVoiceEnd();
+        endVoiceSession();
         recognitionRef.current = null;
       } else {
         baseInputRef.current = baseInputRef.current + finalTextRef.current;
@@ -169,17 +319,24 @@ export default function Home() {
     baseInputRef.current = input;
     finalTextRef.current = "";
 
+    beginVoiceSession(); // generate voice_session_id for this recording cycle
     if (startRecognitionSession()) {
       setIsRecording(true);
       trackVoiceStart();
+      markVoiceSessionUsed(); // only mark after successful recognition start
     } else {
       setToast("语音引擎加载中...");
       setTimeout(() => {
-        if (manualStopRef.current) return;
+        if (manualStopRef.current) {
+          resetVoiceUsed(); // user manually stopped while waiting for retry
+          return;
+        }
         if (startRecognitionSession()) {
           setIsRecording(true);
           trackVoiceStart();
+          markVoiceSessionUsed(); // only mark after successful recognition start (retry)
         } else {
+          resetVoiceUsed(); // retry failed — discard the unused voice session
           setToast("语音启动失败，请稍后重试");
         }
       }, 1500);
@@ -189,12 +346,11 @@ export default function Home() {
   const stopRecording = () => {
     manualStopRef.current = true;
     setIsRecording(false);
-    trackVoiceEnd();
     try { recognitionRef.current?.stop(); } catch { /* ignore */ }
     recognitionRef.current = null;
   };
 
-  // AI 修正
+  // 语音修正
   const handleCorrect = async () => {
     if (!input.trim()) return;
     trackAICorrect(input.trim().length);
@@ -221,122 +377,500 @@ export default function Home() {
   };
 
   // 流式请求
-  const streamFetch = async (body: Record<string, string>, onChunk: (text: string) => void, wordCount?: string) => {
-    const res = await fetch("/api/generate", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(wordCount ? { ...body, wordCount } : body),
-    });
-    if (!res.ok) {
-      const msg = await res.text();
-      throw new Error(msg || "请求失败");
-    }
-    const reader = res.body?.getReader();
-    if (!reader) throw new Error("浏览器不支持流式读取");
-    const decoder = new TextDecoder();
-    let buffer = "";
-    let text = "";
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done || abortRef.current) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? "";
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed.startsWith("data: ")) continue;
-        const data = trimmed.slice(6);
-        if (data === "[DONE]") continue;
-        try {
-          const parsed = JSON.parse(data);
-          text += parsed.content;
-          onChunk(text);
-        } catch { /* ignore */ }
+  const streamFetch = async (body: Record<string, unknown>, onChunk: (text: string) => void) => {
+    // AbortController timeout for reliable timeout detection (2 min)
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 120_000);
+
+    try {
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...creditHeaders() },
+        body: JSON.stringify({ ...body, operationId: operationIdRef.current }),
+        signal: controller.signal,
+      });
+
+      if (!res.ok) {
+        const msg = await res.text();
+        if (res.status === 422) {
+          operationIdRef.current = newOperationId();
+          throw new GenerateError("课堂事实已修改，再次点击生成将按新反馈计次", "error");
+        }
+        throw new GenerateError(msg || "请求失败", res.status === 402 ? "credits_exhausted" : res.status === 429 ? "quota_rejected" : "error");
       }
+      const reader = res.body?.getReader();
+      if (!reader) throw new Error("浏览器不支持流式读取");
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let text = "";
+      let sawDone = false;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done || abortRef.current) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith("data: ")) continue;
+          const data = trimmed.slice(6);
+          if (data === "[DONE]") { sawDone = true; continue; }
+          let parsed: { type?: string; content?: string; message?: string };
+          try { parsed = JSON.parse(data); } catch { continue; }
+          if (parsed.type === "error") {
+            throw new GenerateError(parsed.message || "生成中断，请重试", "error");
+          } else if (typeof parsed.content === "string") {
+            text += parsed.content;
+            onChunk(text);
+          }
+        }
+      }
+      if (!sawDone || !text.trim()) throw new GenerateError("生成中断，请重试", "error");
+      return text;
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") {
+        throw new GenerateError("请求超时", "timeout");
+      }
+      throw e;
+    } finally {
+      clearTimeout(timeoutId);
     }
-    return text;
   };
 
-  // 生成
-  const handleGenerate = async () => {
-    if (!input.trim()) return;
+  // ==================== 三态：理解 ====================
+
+  const runUnderstanding = async (opts: { isRetry: boolean }) => {
+    const inputTrim = input.trim();
+    if (!inputTrim) return;
+    const understandingStart = Date.now();
+
+    if (!opts.isRetry) {
+      trackValidInputStart({
+        inputLength: inputTrim.length,
+        inputMode,
+        charBucket: inputCharBucket,
+        usedVoice: getVoiceWasUsed(),
+        subject: detectedSubject || undefined,
+        templateId: selectedStyle,
+      });
+    }
+    trackUnderstandingSubmit({
+      inputLength: inputTrim.length,
+      inputMode,
+      charBucket: inputCharBucket,
+      templateId: selectedStyle,
+    });
+    resetVoiceUsed();
+
+    setUnderstandingLoading(true);
+    setUnderstandingFailed(false);
+    setError("");
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 105_000);
+    try {
+      const res = await fetch("/api/understand", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ input: inputTrim }),
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        const msg = await res.text();
+        throw new GenerateError(msg || "理解失败", res.status === 429 ? "quota_rejected" : "error");
+      }
+      const data = await res.json();
+      const sanitized = sanitizeUnderstanding(data, true);
+      if (!sanitized) throw new GenerateError("理解结果格式异常", "error");
+      const result: UnderstandingResult = { ...sanitized, audience: understanding?.audience ?? "individual" };
+
+      originalUnderstandingRef.current = result;
+      setUnderstanding(result);
+      setFocus(null);
+      setSupplement("");
+      setPerformanceSelections({});
+      setPerformanceCustom("");
+      understoodSigRef.current = inputTrim;
+      setCurrentView("understand");
+
+      const fieldCount = [
+        result.classContent.length > 0,
+        !!result.performanceNote,
+        !!result.homework,
+        !!result.nextClass,
+      ].filter(Boolean).length;
+      trackUnderstandingSuccess({
+        templateId: selectedStyle,
+        hasHomework: !!result.homework,
+        hasNextClass: !!result.nextClass,
+        focus: null,
+        fieldCount,
+        inputMode,
+        charBucket: inputCharBucket,
+        durationMs: Date.now() - understandingStart,
+      });
+    } catch (e) {
+      setUnderstandingFailed(true);
+      let status: string | undefined;
+      if (e instanceof GenerateError) status = e.status;
+      if (e instanceof DOMException && e.name === "AbortError") status = "timeout";
+      trackUnderstandingFailed({
+        templateId: selectedStyle,
+        status,
+        inputMode,
+        charBucket: inputCharBucket,
+        durationMs: Date.now() - understandingStart,
+      });
+      setCurrentView("understand");
+    } finally {
+      clearTimeout(timeoutId);
+    }
+    setUnderstandingLoading(false);
+  };
+
+  const handleUnderstand = async () => {
+    const inputTrim = input.trim();
+    if (!inputTrim) return;
+    if (
+      confirmedShortTranscriptRef.current !== inputTrim &&
+      shouldWarnIncompleteTranscript(inputTrim, pastedTranscriptRef.current)
+    ) {
+      const shouldContinue = window.confirm(
+        `当前粘贴内容只有 ${inputTrim.length} 字，可能录音转写还没有完成。\n\n确定继续整理吗？`,
+      );
+      if (!shouldContinue) return;
+      confirmedShortTranscriptRef.current = inputTrim;
+    }
+    // 相同输入已理解过（例如从 State B 返回仅更换写法）→ 直接回到理解确认，不重复调用模型。
+    if (understanding && understoodSigRef.current === inputTrim) {
+      setCurrentView("understand");
+      return;
+    }
+    await runUnderstanding({ isRetry: false });
+  };
+
+  const handleUnderstandRetry = async () => {
+    trackUnderstandingRetry({ templateId: selectedStyle });
+    await runUnderstanding({ isRetry: true });
+  };
+
+  // ==================== 三态：生成 ====================
+
+  const runGeneration = async (body: Record<string, unknown>, opts: { flow: "understood" | "direct" }) => {
+    const inputTrim = input.trim();
+    if (!inputTrim) return;
+
     setLoading(true);
-    setVersions([]);
     setError("");
     setCopied(false);
+    setFactsDirty(false);
+    setSummaryOpen(false);
     abortRef.current = false;
-    trackGenerate(input.trim(), input.trim().length, isRecording); // async but no need to await before generating
+
+    const genId = await trackGenerate(
+      inputTrim,
+      inputTrim.length,
+      getVoiceWasUsed(),
+      detectedSubject || undefined,
+      selectedStyle,
+      { focus, flow: opts.flow, inputMode, charBucket: inputCharBucket },
+    );
+    resetVoiceUsed();
+    if (!genId) console.warn("trackGenerate did not return an ID — analytics may be incomplete");
+
     try {
-      const localId = ++versionIdRef.current;
-      setVersions([{ id: localId, text: "", label: "第 1 版" }]);
+      setGeneratedText("");
+      setDraftText(withFeedbackDate("", lessonDate, feedbackSubject));
       setCurrentView("result");
       let finalText = "";
-      await streamFetch({ input: input.trim(), homework: homework.trim(), nextClass: nextClass.trim() }, (text) => {
+      await streamFetch(body, (text) => {
         finalText = text;
-        setVersions([{ id: localId, text, label: "第 1 版" }]);
-      }, wordCount);
-      trackGenerateComplete(finalText, 0);
+        setDraftText(withFeedbackDate(text, lessonDate, feedbackSubject));
+      });
+      const formattedText = withFeedbackDate(normalizeWechatFeedback(finalText), lessonDate, feedbackSubject);
+      setGeneratedText(formattedText);
+      setDraftText(formattedText);
+      if (abortRef.current) {
+        await trackGenerateError("用户取消", "cancelled");
+      } else {
+        trackGenerateComplete(formattedText, iterationRef.current, selectedStyle);
+        setCreditRefreshKey((key) => key + 1);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "网络错误，请检查网络后重试");
-      setCurrentView("home");
+      if (e instanceof GenerateError && e.status === "credits_exhausted") setCreditPromptOpen(true);
+      setCurrentView("understand");
+      let errorStatus: string | undefined;
+      if (e instanceof GenerateError) { errorStatus = e.status; }
+      await trackGenerateError(e instanceof Error ? e.message : "网络错误", errorStatus);
     }
     setLoading(false);
   };
 
-  // 快捷操作（重新生成）
+  const fireUnderstandingCorrectedIfChanged = () => {
+    const orig = originalUnderstandingRef.current;
+    if (!orig || !understanding) return;
+    const changed: string[] = [];
+    if (JSON.stringify(orig.classContent) !== JSON.stringify(understanding.classContent)) changed.push("classContent");
+    if (orig.performanceNote !== understanding.performanceNote) changed.push("performanceNote");
+    if (orig.homework !== understanding.homework) changed.push("homework");
+    if (orig.nextClass !== understanding.nextClass) changed.push("nextClass");
+    if (orig.audience !== understanding.audience) changed.push("audience");
+    if (changed.length > 0) {
+      trackUnderstandingCorrected(changed, {
+        templateId: selectedStyle,
+        inputMode,
+        charBucket: inputCharBucket,
+      });
+    }
+  };
+
+  // 将模型确认、课堂表现选项和老师补充合并为同一个「课堂表现」事实。
+  const resolveUnderstandingForGenerate = (): UnderstandingResult | null => {
+    if (!understanding) return null;
+    const resolved = resolvePerformance({
+      modelNote: understanding.performanceNote,
+      modelTags: understanding.performanceTags,
+      selections: performanceSelections,
+      custom: performanceCustom,
+    });
+    return { ...understanding, performanceNote: resolved.note, performanceTags: resolved.tags };
+  };
+
+  const handleAudienceChange = (audience: AudienceScope) => {
+    setUnderstanding((current) => current ? { ...current, audience } : current);
+    if (currentView === "result") setFactsDirty(true);
+  };
+
+  const handleGenerateFromUnderstanding = () => {
+    if (!understanding) return;
+    fireUnderstandingCorrectedIfChanged();
+    const body: Record<string, unknown> = {
+      style: selectedStyle ?? undefined,
+      understanding: resolveUnderstandingForGenerate(),
+      focus: focus ?? undefined,
+      supplement: supplement.trim() || undefined,
+    };
+    runGeneration(body, { flow: "understood" });
+  };
+
+  const handleDirectGenerate = () => {
+    if (isTranscript) {
+      setError("课堂转写需要先整理并确认课堂事实");
+      return;
+    }
+    trackGenerateWithoutUnderstanding({ templateId: selectedStyle });
+    const body: Record<string, unknown> = {
+      input: input.trim(),
+      style: selectedStyle ?? undefined,
+    };
+    runGeneration(body, { flow: "direct" });
+  };
+
+  // ==================== 三态：快捷修改 / 重新写一版 ====================
+
   const handleQuickAction = async (action: string) => {
-    if (versions.length === 0) return;
-    const latest = versions[0].text;
-    if (!latest) return;
-    trackQuickAction(action, action);
-    trackGenerate(input.trim(), input.trim().length, false);
+    const current = draftText.trim();
+    if (!current) return;
+
+    await trackGenerate(
+      input.trim(),
+      input.trim().length,
+      false,
+      detectedSubject || undefined,
+      selectedStyle,
+      { focus, inputMode, charBucket: inputCharBucket },
+    );
+    trackQuickAction(action, action, selectedStyle);
+
     setLoading(true);
     setError("");
     abortRef.current = false;
+    iterationRef.current += 1;
+
+    const body: Record<string, unknown> = {
+      ...(understanding ? {} : { input: input.trim() }),
+      previousOutput: current,
+      revision: action,
+      style: selectedStyle ?? undefined,
+      understanding: resolveUnderstandingForGenerate(),
+      focus: focus ?? undefined,
+    };
+
     try {
-      const id = ++versionIdRef.current;
-      const label = `第 ${versions.length + 1} 版`;
-      setVersions((prev) => [{ id, text: "", label }, ...prev]);
       let finalText = "";
-      await streamFetch(
-        { input: input.trim(), previousOutput: latest, revision: `请${action}` },
-        (text) => {
-          finalText = text;
-          setVersions((prev) => {
-            const rest = prev.slice(1);
-            return [{ id, text, label }, ...rest];
-          });
-        },
-        wordCount,
-      );
-      trackGenerateComplete(finalText, versions.length);
+      await streamFetch(body, (text) => {
+        finalText = text;
+        setDraftText(withFeedbackDate(text, lessonDate, feedbackSubject));
+      });
+      const formattedText = withFeedbackDate(normalizeWechatFeedback(finalText), lessonDate, feedbackSubject);
+      setGeneratedText(formattedText);
+      setDraftText(formattedText);
+      if (abortRef.current) {
+        await trackGenerateError("用户取消", "cancelled");
+      } else {
+        trackGenerateComplete(formattedText, iterationRef.current, selectedStyle);
+        setCreditRefreshKey((key) => key + 1);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "网络错误，请检查网络后重试");
+      if (e instanceof GenerateError && e.status === "credits_exhausted") setCreditPromptOpen(true);
+      let errorStatus: string | undefined;
+      if (e instanceof GenerateError) { errorStatus = e.status; }
+      await trackGenerateError(e instanceof Error ? e.message : "网络错误", errorStatus);
     }
     setLoading(false);
   };
 
-  // 复制
-  const handleCopy = async () => {
-    const text = versions[0]?.text;
-    if (!text) return;
+  const handleRegenerate = () => {
+    handleGenerateFromUnderstanding();
+  };
+
+  // ==================== 三态：复制 ====================
+
+  const doCopy = async (request: CopyRequest) => {
     try {
-      await navigator.clipboard.writeText(text);
-      trackCopy();
-      setCopied(true);
-      setToast("已复制，可直接发送家长");
-      setTimeout(() => setCopied(false), 2500);
+      await navigator.clipboard.writeText(request.text);
+      const edited = request.generatedReference ? request.text !== request.generatedReference : false;
+      const lengthDelta = request.generatedReference ? request.text.length - request.generatedReference.length : 0;
+      trackCopy(selectedStyle, {
+        generatedText: request.generatedReference,
+        copiedText: request.text,
+        edited,
+        lengthDelta,
+        copyScope: request.scope,
+        sectionTitle: request.sectionTitle,
+      });
+      if (request.scope === "all") {
+        setCopied(true);
+        setToast("已复制全部内容，可以发给家长了");
+        setTimeout(() => setCopied(false), 2500);
+      } else {
+        setToast(`已复制【${request.sectionTitle || "当前模块"}】`);
+      }
     } catch { /* ignore */ }
   };
 
-  // 新建（返回首页并保留输入）
-  const handleNew = () => {
-    setVersions([]);
-    setCurrentView("home");
-    setError("");
+  const requestCopy = async (request: CopyRequest) => {
+    await doCopy(request);
   };
+
+  const handleCopy = async () => {
+    const text = draftText;
+    if (!text) return;
+    await requestCopy({ text, generatedReference: generatedText, scope: "all" });
+  };
+
+  const handleCopySection = async (text: string, heading: string) => {
+    const generatedSection = splitFeedbackDraft(generatedText).sections.find((section) => section.heading === heading);
+    await requestCopy({
+      text,
+      generatedReference: generatedSection ? getFeedbackSectionText(generatedSection) : "",
+      scope: "section",
+      sectionTitle: heading,
+    });
+  };
+
+  // ==================== 三态：理解字段编辑 ====================
+
+  const markFactsDirtyIfInResult = () => {
+    if (currentView === "result") setFactsDirty(true);
+  };
+
+  const handleUnderstandingFieldChange = (field: UnderstandingFieldKey, value: string) => {
+    if (!understanding) return;
+    setUnderstanding((prev) => {
+      if (!prev) return prev;
+      if (field === "classContent") {
+        const arr = value.split("\n").map((s) => s.trim()).filter(Boolean);
+        return { ...prev, classContent: arr };
+      }
+      const patch =
+        field === "performanceNote"
+          ? { performanceNote: value.trim() || null }
+          : field === "homework"
+            ? { homework: value.trim() || null }
+            : { nextClass: value.trim() || null };
+      return { ...prev, ...patch };
+    });
+    markFactsDirtyIfInResult();
+  };
+
+  const handleFocusChange = (v: FocusId | null) => {
+    setFocus(v);
+    markFactsDirtyIfInResult();
+  };
+
+  const handleSupplementChange = (v: string) => {
+    setSupplement(v);
+    markFactsDirtyIfInResult();
+  };
+
+  const handlePerformanceSelect = (group: PerformanceGroupKey, label: string | null) => {
+    setPerformanceSelections((prev) => updatePerformanceSelection(prev, group, label));
+    trackPerformanceEdit({ group, selected: !!label });
+    markFactsDirtyIfInResult();
+  };
+
+  const handlePerformanceCustom = (v: string) => {
+    setPerformanceCustom(v);
+    markFactsDirtyIfInResult();
+  };
+
+  const handleLessonDateChange = (value: string) => {
+    setLessonDate(value);
+    markFactsDirtyIfInResult();
+  };
+
+  // ==================== 导航 ====================
+
+  const handleNew = () => {
+    operationIdRef.current = newOperationId();
+    setDraftText("");
+    setGeneratedText("");
+    setUnderstanding(null);
+    setFocus(null);
+    setSupplement("");
+    setPerformanceSelections({});
+    setPerformanceCustom("");
+    setFactsDirty(false);
+    setSummaryOpen(false);
+    setUnderstandingFailed(false);
+    setError("");
+    setCopied(false);
+    understoodSigRef.current = "";
+    originalUnderstandingRef.current = null;
+    iterationRef.current = 0;
+    setLessonDate(getTodayDateString());
+    setCurrentView("home");
+  };
+
+  // 从理解页返回首页：保留输入与已理解事实（便于修改输入或更换写法）。
+  const goHomePreserving = () => {
+    setError("");
+    setCurrentView("home");
+    if (typeof window !== "undefined") window.scrollTo({ top: 0 });
+  };
+
+  // ==================== 参考写法 ====================
+  const handleSelectStyle = (id: WritingStyleId) => {
+    if (selectedStyle === id) return;
+    if (selectedStyle) {
+      trackTemplateChange(selectedStyle, id);
+    }
+    trackTemplateSelect(id, Date.now() - pageOpenTsRef.current);
+    setSelectedStyle(id);
+  };
+
+  const handleCancelStyle = () => {
+    if (selectedStyle) {
+      trackTemplateCancel(selectedStyle);
+      setSelectedStyle(null);
+    }
+  };
+
+  const handleStyleSectionView = () => trackTemplateSectionView();
+  const handleStyleSwipe = (id: WritingStyleId) => trackTemplateSwipe(id);
 
   // ==================== 设置页 ====================
   if (currentView === "settings") {
@@ -346,6 +880,8 @@ export default function Home() {
           <SettingsPage
             studentNames={studentNames}
             onStudentNamesChange={saveStudentNames}
+            contentConsent={contentConsent}
+            onContentConsentChange={saveContentConsent}
             onBack={() => setCurrentView("home")}
           />
         </div>
@@ -354,8 +890,7 @@ export default function Home() {
     );
   }
 
-  // ==================== 首页 / 结果页 ====================
-  const latestText = versions[0]?.text || "";
+  const styleLabel = getStyleLabel(selectedStyle) ?? "";
 
   return (
     <div className="min-h-screen bg-white">
@@ -363,82 +898,71 @@ export default function Home() {
         {/* 顶部 */}
         <Header
           onSettingsClick={() => setCurrentView("settings")}
-          showBack={currentView === "result"}
-          onBack={handleNew}
+          showBack={currentView === "understand" || currentView === "result"}
+          onBack={currentView === "result" ? handleNew : goHomePreserving}
         />
+        <CreditPanel forceOpen={creditPromptOpen} onClose={() => setCreditPromptOpen(false)} refreshKey={creditRefreshKey} />
 
         {currentView === "home" ? (
           <>
             {/* 输入卡片 */}
-            <Card className="mx-4 mt-2 shadow-none border-border/60">
-              <CardContent className="p-4 pb-0">
+            <Card className="mx-5 mt-6 rounded-lg border-border bg-white shadow-none">
+              <CardContent className="p-5 pb-0">
                 <InputArea
                   value={input}
-                  onChange={setInput}
-                  maxLength={500}
-                  homework={homework}
-                  onHomeworkChange={setHomework}
-                  nextClass={nextClass}
-                  onNextClassChange={setNextClass}
+                  onChange={handleInputChange}
+                  maxLength={TRANSCRIPT_INPUT_MAX_CHARS}
+                  onLimitExceeded={() => setToast("课堂记录最多支持 5 万字，已保留前 5 万字")}
                 />
               </CardContent>
-              <Separator className="mt-3" />
-              <div className="flex items-center gap-0.5 px-2 py-1.5">
+              <Separator className="mx-5 w-auto" />
+              <div className="flex min-h-16 items-center justify-between gap-3 px-4 py-2">
                 <VoiceAIButtons
                   isRecording={isRecording}
                   correcting={correcting}
-                  hasInput={!!input.trim()}
+                  hasInput={!!input.trim() && !isTranscript}
                   onVoiceStart={startRecording}
                   onVoiceStop={stopRecording}
                   onCorrect={handleCorrect}
                 />
-                {detectedSubject && (
-                  <>
-                    <Separator orientation="vertical" className="h-3 mx-1" />
-                    <Badge variant="blue" className="gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
-                      {detectedSubject}
-                    </Badge>
-                  </>
-                )}
+                <span className="flex shrink-0 items-center">
+                  <button type="button" onClick={clearInput} disabled={!input} className="flex items-center gap-1 text-sm font-medium text-red-500 disabled:opacity-35">
+                    <Trash2 className="h-4 w-4" />
+                    清空
+                  </button>
+                </span>
               </div>
             </Card>
 
-            {/* 术语增强 */}
-            <SmartEnhanceBadge
-              studentNames={studentNames}
-              detectedSubject={detectedSubject}
-              onManageClick={() => setCurrentView("settings")}
-            />
-
-            {/* 字数设置 */}
-            <div className="px-4 mt-3">
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground shrink-0">目标字数</span>
-                {["200", "300", "400", "500"].map((n) => (
-                  <button
-                    key={n}
-                    onClick={() => saveWordCount(wordCount === n ? "" : n)}
-                    className={`px-2.5 py-1 text-xs rounded-full border transition-colors ${
-                      wordCount === n
-                        ? "bg-primary text-primary-foreground border-primary"
-                        : "bg-white text-muted-foreground border-border hover:border-gray-300"
-                    }`}
-                  >
-                    {n}
-                  </button>
-                ))}
-                <input
-                  type="number"
-                  value={wordCount}
-                  onChange={(e) => saveWordCount(e.target.value)}
-                  placeholder="自定义"
-                  min={50}
-                  max={2000}
-                  className="w-16 h-7 text-xs border border-border rounded-lg px-2 py-0 text-center placeholder:text-xs focus:outline-none focus:ring-1 focus:ring-ring"
-                />
-              </div>
+            <div className="mx-5 mt-4 flex items-center justify-between gap-3 rounded-lg border border-primary/20 bg-primary/[0.06] px-4 py-3">
+              <span className="flex min-w-0 items-center gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <ClipboardPaste className="h-[18px] w-[18px]" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-foreground">有课堂录音总结？</span>
+                  <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">直接粘贴到上面的输入框即可</span>
+                </span>
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                <button type="button" onClick={pasteFromClipboard} className="rounded-md border border-primary/25 bg-background px-3 py-2 text-[13px] font-semibold text-primary">
+                  粘贴
+                </button>
+                <button type="button" onClick={openTranscriptHelp} className="flex items-center text-[13px] font-medium text-primary">
+                  怎么获取？
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </span>
             </div>
+
+            {/* 参考写法：输入之后的可选补充 */}
+            <WritingStyles
+              selectedId={selectedStyle}
+              onSelect={handleSelectStyle}
+              onCancel={handleCancelStyle}
+              onSectionView={handleStyleSectionView}
+              onSwipe={handleStyleSwipe}
+            />
 
             {/* 错误提示 */}
             {error && (
@@ -447,48 +971,137 @@ export default function Home() {
               </div>
             )}
 
-            {/* 底部生成按钮 */}
+            {/* 底部主按钮：帮我整理 → 理解 */}
             <GenerateButton
-              loading={loading}
-              disabled={loading || !input.trim()}
-              onClick={handleGenerate}
+              loading={understandingLoading}
+              disabled={understandingLoading || loading || !input.trim()}
+              onClick={handleUnderstand}
+              loadingLabel={isTranscript ? "正在整理这节课..." : "正在理解..."}
             />
 
-            {/* 底部占位 */}
-            <div className="h-24" />
+          </>
+        ) : currentView === "understand" ? (
+          <>
+            {error && (
+              <div className="px-4 mt-3">
+                <div className="p-3 bg-red-50 text-red-500 rounded-xl text-sm">{error}</div>
+              </div>
+            )}
+
+            {understandingLoading ? (
+              <div className="px-4 py-16 text-center">
+                <p className="text-sm text-foreground">{isTranscript ? "正在整理这节课…" : "正在理解课堂记录…"}</p>
+                {isTranscript && (
+                  <p className="mt-2 text-xs text-muted-foreground">会从课堂转写中找出适合写给家长的信息。</p>
+                )}
+              </div>
+            ) : understandingFailed ? (
+              <div className="px-4 pb-28">
+                <h2 className="text-sm font-semibold">阿力理解到</h2>
+                <div className="mt-2 rounded-lg bg-muted/50 px-3 py-2">
+                  <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{noteSummary(input)}</p>
+                </div>
+                <div className="mt-6 text-center">
+                  <p className="text-sm font-medium">这次没整理好</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {isTranscript
+                      ? "刚才的课堂转写还在，可以返回修改或再整理一次。"
+                      : "刚才的课堂记录还在，可以再试一次，也可以直接写给家长。"}
+                  </p>
+                </div>
+                <div className="mt-6 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={handleUnderstandRetry}
+                    className="h-11 flex-1 rounded-xl border border-input bg-white text-sm font-medium hover:bg-accent"
+                  >
+                    重新整理
+                  </button>
+                  {isTranscript ? (
+                    <button
+                      type="button"
+                      onClick={goHomePreserving}
+                      className="h-11 flex-1 rounded-xl bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                    >
+                      返回修改
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleDirectGenerate}
+                      className="h-11 flex-1 rounded-xl bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                    >
+                      直接写给家长
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : understanding ? (
+              <UnderstandingView
+                inputSummary={noteSummary(input)}
+                lessonDate={lessonDate}
+                subject={feedbackSubject}
+                understanding={understanding}
+                focus={focus}
+                supplement={supplement}
+                styleLabel={styleLabel}
+                performanceSelections={performanceSelections}
+                performanceCustom={performanceCustom}
+                isTranscript={understanding.sourceMode === "transcript"}
+                onFieldChange={handleUnderstandingFieldChange}
+                onFocusChange={handleFocusChange}
+                onSupplementChange={handleSupplementChange}
+                onPerformanceSelect={handlePerformanceSelect}
+                onPerformanceCustom={handlePerformanceCustom}
+                onAudienceChange={handleAudienceChange}
+                onLessonDateChange={handleLessonDateChange}
+                onEditOriginal={goHomePreserving}
+                onStyleChange={goHomePreserving}
+                onSubmit={handleGenerateFromUnderstanding}
+              />
+            ) : null}
           </>
         ) : (
           <>
-            {/* 结果页 */}
+            {/* 结果页：可编辑草稿 */}
             {error && (
               <div className="px-4 mb-3">
                 <div className="p-3 bg-red-50 text-red-500 rounded-xl text-sm">{error}</div>
               </div>
             )}
 
-            <ResultView
-              text={latestText}
+            <DraftView
+              draftText={draftText}
               loading={loading}
               copied={copied}
+              factsDirty={factsDirty}
+              summaryOpen={summaryOpen}
+              inputSummary={noteSummary(input)}
+              lessonDate={lessonDate}
+              subject={feedbackSubject}
+              understanding={understanding ?? { subject: null, classContent: [], performanceTags: [], performanceNote: null, homework: null, nextClass: null, focus: null }}
+              focus={focus}
+              styleLabel={styleLabel}
+              onDraftChange={setDraftText}
+              onLessonDateChange={handleLessonDateChange}
+              onToggleSummary={() => setSummaryOpen((o) => !o)}
+              onFieldChange={handleUnderstandingFieldChange}
+              onFocusChange={handleFocusChange}
+              onStyleChange={goHomePreserving}
+              onRegenerate={handleRegenerate}
               onCopy={handleCopy}
+              onCopySection={handleCopySection}
             />
 
-            {/* 快捷修改 */}
-            {latestText && !loading && versions.length < 5 && (
+            {/* 快捷修改：作用于当前编辑后的草稿 */}
+            {draftText && !loading && !factsDirty && (
               <QuickActions onAction={handleQuickAction} loading={loading} />
             )}
-
-            {versions.length >= 5 && (
-              <div className="px-4 pb-24">
-                <p className="text-center text-sm text-gray-300">已达到最多 5 个版本的上限</p>
-              </div>
-            )}
-
-            {/* 底部占位 */}
-            <div className="h-8" />
           </>
         )}
       </div>
+
+      <TranscriptHelpSheet open={transcriptHelpOpen} onClose={() => setTranscriptHelpOpen(false)} />
 
       {/* Toast */}
       <Toast message={toast} visible={!!toast} onClose={() => setToast("")} />

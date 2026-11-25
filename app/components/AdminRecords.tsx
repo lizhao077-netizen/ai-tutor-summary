@@ -48,7 +48,7 @@ const ACTION_LABELS: { [key: string]: string } = {
   more_human: "更像真人(旧)",
 };
 
-export default function AdminRecords() {
+export default function AdminRecords({ password }: { password: string }) {
   const [data, setData] = useState<RecordsData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -60,7 +60,9 @@ export default function AdminRecords() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`/api/admin/records?page=${p}&limit=${limit}`);
+      const res = await fetch(`/api/admin/records?page=${p}&limit=${limit}`, {
+        headers: { "x-access-password": password },
+      });
       if (!res.ok) throw new Error("获取数据失败");
       const json = await res.json();
       setData(json);
@@ -68,7 +70,7 @@ export default function AdminRecords() {
       setError(e instanceof Error ? e.message : "未知错误");
     }
     setLoading(false);
-  }, []);
+  }, [password]);
 
   useEffect(() => {
     fetchRecords(page);

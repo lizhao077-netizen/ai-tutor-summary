@@ -10,7 +10,7 @@
     --card-foreground: 222 40% 12%;
     --popover: 0 0% 100%;
     --popover-foreground: 222 40% 12%;
-    --primary: 221 65% 40%;
+    --primary: 153 34% 38%;
     --primary-foreground: 0 0% 100%;
     --secondary: 220 30% 96%;
     --secondary-foreground: 222 40% 20%;
@@ -22,7 +22,7 @@
     --destructive-foreground: 0 0% 100%;
     --border: 220 20% 90%;
     --input: 220 20% 90%;
-    --ring: 221 65% 40%;
+    --ring: 153 34% 38%;
     --radius: 0.5rem;
     --chart-1: 221 65% 55%;
     --chart-2: 160 55% 40%;
@@ -79,4 +79,13 @@
 
 .animate-spin-slow {
   animation: spin 1.2s linear infinite;
+}
+
+/* Hide horizontal scrollbar on the writing-style strip */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { checkAccessPassword } from "@/lib/auth";
 
 export async function GET(req: Request) {
+  const authError = checkAccessPassword(req);
+  if (authError) return authError;
+
   try {
     const url = new URL(req.url);
     const page = parseInt(url.searchParams.get("page") || "1");

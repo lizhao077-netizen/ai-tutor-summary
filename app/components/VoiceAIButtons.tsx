@@ -1,6 +1,6 @@
 "use client";
 
-import { Mic, MicOff, Wand2 } from "lucide-react";
+import { Mic, MicOff, Pencil } from "lucide-react";
 import { Button } from "./ui/Button";
 
 interface Props {
@@ -21,35 +21,35 @@ export default function VoiceAIButtons({
   onCorrect,
 }: Props) {
   return (
-    <>
+    <div className="flex min-w-0 items-center gap-1">
       {/* 语音输入 */}
       <Button
         type="button"
         variant={isRecording ? "destructive" : "ghost"}
         size="sm"
         onClick={isRecording ? onVoiceStop : onVoiceStart}
-        className="gap-1.5"
+        className="gap-2 px-2 text-sm text-foreground hover:bg-transparent"
       >
         {isRecording ? (
           <MicOff className="h-3.5 w-3.5 animate-gentle-pulse" />
         ) : (
           <Mic className="h-3.5 w-3.5" />
         )}
-        {isRecording ? "停止" : "语音"}
+        {isRecording ? "停止录音" : "语音说一说"}
       </Button>
 
-      {/* AI 修正 */}
+      {/* 语音修正 */}
       <Button
         type="button"
         variant="ghost"
         size="sm"
         onClick={onCorrect}
         disabled={!hasInput || correcting}
-        className="gap-1.5"
+        className="gap-1.5 px-2 text-muted-foreground hover:bg-transparent"
       >
-        <Wand2 className={`h-3.5 w-3.5 ${correcting ? "animate-gentle-pulse" : ""}`} />
+        <Pencil className={`h-3.5 w-3.5 ${correcting ? "animate-gentle-pulse" : ""}`} />
         {correcting ? "修正中" : "修正"}
       </Button>
-    </>
+    </div>
   );
 }

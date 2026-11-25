@@ -11,21 +11,17 @@ interface Props {
 
 export default function Header({ onSettingsClick, showBack, onBack }: Props) {
   return (
-    <header className="flex items-center justify-between px-4 py-4">
+    <header className="grid h-16 grid-cols-[40px_1fr_40px] items-center border-b border-border/50 px-4">
       <div>
-        {showBack ? (
-          <Button variant="secondary" size="lg" onClick={onBack}>
-            <ChevronLeft className="h-5 w-5" />
-            返回首页
+        {showBack && (
+          <Button variant="ghost" size="icon" onClick={onBack} aria-label="返回首页">
+            <ChevronLeft className="h-6 w-6" />
           </Button>
-        ) : (
-          <>
-            <h1 className="text-xl font-bold">AI 课后总结助手</h1>
-            <p className="text-xs text-muted-foreground mt-0.5">30 秒生成专业家长反馈</p>
-          </>
         )}
       </div>
-      {!showBack && (
+      <h1 className="text-center text-xl font-semibold tracking-normal">阿力课后反馈</h1>
+      <div>
+        {!showBack && (
         <Button
           variant="ghost"
           size="icon"
@@ -34,7 +30,8 @@ export default function Header({ onSettingsClick, showBack, onBack }: Props) {
         >
           <Settings className="h-5 w-5" />
         </Button>
-      )}
+        )}
+      </div>
     </header>
   );
 }

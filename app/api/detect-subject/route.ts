@@ -1,11 +1,15 @@
-import { createClient, DEFAULT_MODEL } from "@/lib/openai";
+import OpenAI from "openai";
+import { createClient, DEFAULT_MODEL, getModelRequestError, getNonThinkingParams } from "@/lib/openai";
+import { detectSubjectByKeywords, SUBJECT_OPTIONS } from "@/lib/subject-detection";
 
-const SUBJECT_OPTIONS = "数学、物理、化学、英语、语文、历史、地理、生物、政治";
+const SUBJECT_LIST = SUBJECT_OPTIONS.join("、");
 
 export async function POST(req: Request) {
   const userKey = req.headers.get("x-user-api-key");
   const apiBase = req.headers.get("x-api-base");
   const model = req.headers.get("x-model") || DEFAULT_MODEL;
+  const modelError = getModelRequestError(userKey, apiBase, model);
+  if (modelError) return new Response(modelError, { status: 400 });
 
   let text: string;
   try {
@@ -19,10 +23,15 @@ export async function POST(req: Request) {
     return Response.json({ subject: "" });
   }
 
-  const systemPrompt = `你是一个学科分类助手。根据用户输入的教学内容，判断属于以下哪个学科：${SUBJECT_OPTIONS}。只输出学科名称，不要添加任何解释。如果无法判断，输出"未知"。`;
+  const localSubject = detectSubjectByKeywords(text);
+  if (localSubject) {
+    return Response.json({ subject: localSubject });
+  }
+
+  const systemPrompt = `你是一个学科分类助手。根据用户输入的教学内容，判断属于以下哪个学科：${SUBJECT_LIST}。只输出学科名称，不要添加任何解释。如果无法判断，输出"未知"。`;
 
   try {
-    const completion = await createClient(userKey, apiBase).chat.completions.create({
+    const params = {
       model,
       messages: [
         { role: "system", content: systemPrompt },
@@ -30,13 +39,16 @@ export async function POST(req: Request) {
       ],
       max_tokens: 10,
       temperature: 0.1,
-    });
+      ...getNonThinkingParams(model),
+    } as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming & {
+      thinking?: { type: "disabled" };
+    };
+    const completion = await createClient(userKey, apiBase).chat.completions.create(params);
 
     const raw = completion.choices[0]?.message?.content ?? "";
     const subject = raw.trim();
     // 验证是否在合法学科列表中
-    const all = SUBJECT_OPTIONS.split("、");
-    if (all.includes(subject)) {
+    if ((SUBJECT_OPTIONS as readonly string[]).includes(subject)) {
       return Response.json({ subject });
     }
     return Response.json({ subject: "" });

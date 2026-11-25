@@ -7,28 +7,32 @@ interface Props {
   loading: boolean;
   disabled: boolean;
   onClick: () => void;
+  loadingLabel?: string;
 }
 
-export default function GenerateButton({ loading, disabled, onClick }: Props) {
+export default function GenerateButton({ loading, disabled, onClick, loadingLabel = "正在理解..." }: Props) {
   return (
-    <div className="fixed bottom-0 left-0 right-0 px-4 py-4 bg-white border-t border-border">
-      <div className="max-w-2xl mx-auto">
+    <>
+      <div aria-hidden="true" className="h-[calc(7.5rem+env(safe-area-inset-bottom))]" />
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-white/95 px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur-sm">
+        <div className="mx-auto max-w-2xl">
         <Button
           onClick={onClick}
           disabled={disabled}
           size="xl"
-          className="w-full"
+          className="w-full rounded-lg text-lg font-semibold shadow-none"
         >
           {loading ? (
             <>
               <Loader2 className="animate-spin" />
-              正在生成...
+              {loadingLabel}
             </>
           ) : (
-            "生成课后总结"
+            "帮我整理"
           )}
         </Button>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
