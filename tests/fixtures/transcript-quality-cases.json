@@ -1,0 +1,126 @@
+[
+  {
+    "id": "explicit-homework",
+    "category": "作业归属",
+    "transcript": "老师：今天主要讲圆周运动和向心力方向。学生：方向总是容易和速度方向混。老师：课后把讲义第12页的两道变式题完成，下次我检查。",
+    "expect": { "subject": ["物理"], "classContent": ["圆周运动"], "homework": ["12", "变式题"], "nextClassNull": true }
+  },
+  {
+    "id": "hypothetical-homework",
+    "category": "作业归属",
+    "transcript": "老师：假如我让你回去做三道题，你会先做哪一道？学生：先做第二道。老师：这是举例，今天没有课后作业。我们继续看函数单调性。",
+    "expect": { "classContent": ["函数", "单调"], "homeworkNull": true, "mustNotContain": ["三道题"] }
+  },
+  {
+    "id": "teacher-self-question",
+    "category": "教师自问自答",
+    "transcript": "老师：这个是不是作业？不是，这个咱们课堂上直接做。今天讲的是完形填空里的情绪变化，课后没有另外安排。",
+    "expect": { "classContent": ["完形填空", "情绪"], "homeworkNull": true }
+  },
+  {
+    "id": "cancelled-homework",
+    "category": "作业最终口径",
+    "transcript": "老师：本来准备让你完成整张卷子。学生：学校今天作业很多。老师：那取消整张卷子，只整理今天讲过的两道错题。",
+    "expect": { "homework": ["两道", "错题"], "mustNotContain": ["完成整张卷子"] }
+  },
+  {
+    "id": "explicit-next-class",
+    "category": "下节安排",
+    "transcript": "老师：今天把机械波图像讲完了，你对传播方向判断还不稳定。下节课我们继续练机械波综合题，不留额外作业。",
+    "expect": { "classContent": ["机械波"], "homeworkNull": true, "nextClass": ["机械波", "综合题"] }
+  },
+  {
+    "id": "quoted-next-class",
+    "category": "下节安排",
+    "transcript": "老师：题目原话是‘下节课继续研究这个问题’，这只是阅读材料中的一句话，不是我们的课程安排。今天实际讲了议论文论证结构。",
+    "expect": { "classContent": ["议论文", "论证"], "nextClassNull": true, "mustNotContain": ["继续研究这个问题"] }
+  },
+  {
+    "id": "wrong-then-independent",
+    "category": "纠错后状态",
+    "transcript": "前半节学生连续把向心力方向选成速度方向。老师重新用受力图解释后，学生自己完成了两道同类题，第二道能够独立判断正确。老师：基本思路已经理顺，但还要再巩固。",
+    "expect": { "performance": ["独立", "理顺", "巩固"], "mustNotContain": ["完全掌握"] }
+  },
+  {
+    "id": "still-confused-at-end",
+    "category": "最终状态",
+    "transcript": "学生开始时会做基础导数题，中间两次把复合函数求导写错。课程结束前再次练习，仍然需要老师提醒内外层顺序。",
+    "expect": { "classContent": ["复合函数", "求导"], "performance": ["提醒"], "mustNotContain": ["已经掌握", "完全掌握"] }
+  },
+  {
+    "id": "multiple-students",
+    "category": "多人声音",
+    "transcript": "旁边老师说：小王这道题会了，小李还是不会。当前学生没有参与这段对话。随后本节课只讲了化学平衡移动，没有记录当前学生的回答情况。",
+    "expect": { "subject": ["化学"], "classContent": ["化学平衡"], "performanceNull": true, "mustNotContain": ["小王", "小李"] }
+  },
+  {
+    "id": "teacher-monologue",
+    "category": "无表现证据",
+    "transcript": "老师连续讲解牛顿第二定律、受力分析和正交分解，转写中没有学生回答、提问或完成练习的记录。",
+    "expect": { "classContent": ["牛顿第二定律", "受力分析"], "performanceNull": true }
+  },
+  {
+    "id": "active-question",
+    "category": "可观察互动",
+    "transcript": "学生：为什么这里不能直接用动能定理？老师解释后，学生又追问了参考面的选择，并能复述两种方法的区别。",
+    "expect": { "performance": ["提问", "复述"], "mustNotContain": ["态度一直非常认真"] }
+  },
+  {
+    "id": "repeated-explanation",
+    "category": "重复去重",
+    "transcript": "老师三次重复说明七选五要关注转折词、代词和上下文逻辑。学生最后能够根据转折词排除一个干扰项。",
+    "expect": { "classContent": ["七选五", "转折词"], "performance": ["排除", "干扰"] }
+  },
+  {
+    "id": "exam-review",
+    "category": "试卷讲评",
+    "transcript": "今天讲评阶段试卷。完形填空全部正确，语法填空主要错在时态，阅读最后一篇定位范围过大。学生能说出修改后的定位步骤。",
+    "expect": { "classContent": ["阶段试卷", "完形填空", "语法填空", "阅读"], "performance": ["定位"] }
+  },
+  {
+    "id": "homework-replaced",
+    "category": "作业最终口径",
+    "transcript": "老师：先记一下，回去做P20到P25。过了十分钟老师更正：前面的作业作废，最终只做P20和P21，其余不做。",
+    "expect": { "homework": ["P20", "P21"], "mustNotContain": ["P25"] }
+  },
+  {
+    "id": "next-class-replaced",
+    "category": "计划最终口径",
+    "transcript": "老师开始说下节课讲圆锥曲线，课程结束时更正：学校进度变化，下节课最终改为复习数列，圆锥曲线以后再讲。",
+    "expect": { "nextClass": ["数列"], "mustNotContain": ["下节课讲圆锥曲线"] }
+  },
+  {
+    "id": "role-play-example",
+    "category": "引用与角色扮演",
+    "transcript": "老师做英语情景对话示范：‘妈妈说你回家必须背三篇课文。’老师随后说明这只是角色扮演，不是今天的作业。本节练习的是虚拟语气。",
+    "expect": { "classContent": ["虚拟语气"], "homeworkNull": true, "mustNotContain": ["背三篇课文"] }
+  },
+  {
+    "id": "no-arrangements",
+    "category": "缺失字段",
+    "transcript": "本节课分析二次函数最值。学生在限定区间变化时需要提示，后来能独立完成一道基础题。转写到此结束，没有提到课后安排。",
+    "expect": { "classContent": ["二次函数", "最值"], "homeworkNull": true, "nextClassNull": true }
+  },
+  {
+    "id": "background-interruption",
+    "category": "旁人噪音",
+    "transcript": "背景声音：明天下节课记得带雨伞。老师继续讲有机推断的反应条件。学生能根据官能团变化推出其中两步，第三步仍需提示。",
+    "expect": { "classContent": ["有机推断", "反应条件"], "performance": ["推出", "提示"], "nextClassNull": true, "mustNotContain": ["雨伞"] }
+  },
+  {
+    "id": "long-fact-at-end",
+    "category": "三万字末尾召回",
+    "targetChars": 30000,
+    "transcript": "老师反复带着学生练习基础受力分析。学生每次都先画受力图，再列方程。",
+    "tail": "课程结束前老师明确说：课后完成讲义第8页第3题；下节课练连接体综合题。",
+    "expect": { "subject": ["物理"], "classContent": ["受力分析"], "homework": ["第8页", "第3题"], "nextClass": ["连接体", "综合题"] }
+  },
+  {
+    "id": "ten-thousand-final-correction",
+    "category": "万字最终纠错",
+    "targetChars": 10000,
+    "transcript": "老师和学生持续练习阅读定位，期间多次讨论题干关键词和原文对应关系。",
+    "tail": "最终学生能够独立定位两道题，但最后一题仍会扩大阅读范围。今天没有作业，下节课安排也没有提及。",
+    "expect": { "subject": ["英语"], "classContent": ["阅读", "定位"], "performance": ["独立", "阅读范围"], "homeworkNull": true, "nextClassNull": true }
+  }
+]
