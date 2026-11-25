@@ -1,0 +1,7 @@
+{
+  "component": true,
+  "usingComponents": {
+    "understanding-fields": "/components/understanding-fields/understanding-fields",
+    "performance-chooser": "/components/performance-chooser/performance-chooser"
+  }
+}

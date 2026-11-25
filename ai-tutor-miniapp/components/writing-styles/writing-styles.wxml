@@ -1,0 +1,37 @@
+<view class="ws">
+  <view class="ws-head">
+    <text class="ws-title">看看不同的反馈写法</text>
+    <text class="ws-optional">可选</text>
+  </view>
+
+  <scroll-view class="ws-scroll" scroll-x scroll-with-animation scroll-into-view="{{scrollTarget}}" bindscroll="onScroll">
+    <view class="ws-inner">
+      <view wx:for="{{styles}}" wx:key="id" id="ws-{{item.id}}" class="ws-card {{selectedId === item.id ? 'ws-card-selected' : ''}}">
+        <view class="ws-card-top">
+          <view class="ws-card-name"><text class="ws-icon ws-icon-{{item.tone}}">{{item.icon}}</text><text class="ws-card-title">{{item.displayTitle}}</text></view>
+          <text wx:if="{{item.recommended}}" class="ws-recommended">推荐</text>
+        </view>
+        <text class="ws-full" data-id="{{item.id}}" catchtap="onShowDetail">{{item.full}}</text>
+        <text class="ws-action {{selectedId === item.id ? 'ws-action-selected' : ''}}" data-id="{{item.id}}" catchtap="onSelectCard">{{selectedId === item.id ? '✓ 已选这种写法' : '用这种写法  ›'}}</text>
+      </view>
+    </view>
+  </scroll-view>
+
+  <view wx:if="{{detailStyle}}" class="ws-mask" catchtap="onCloseDetail">
+    <view class="ws-sheet" catchtap="noop">
+      <view class="ws-sheet-head">
+        <view class="ws-sheet-title-wrap">
+          <text class="ws-sheet-title">{{detailStyle.displayTitle}}</text>
+          <text class="ws-sheet-length">{{detailStyle.approxLength}}</text>
+        </view>
+        <text class="ws-sheet-close" catchtap="onCloseDetail">×</text>
+      </view>
+      <scroll-view class="ws-sheet-body" scroll-y>
+        <text class="ws-sheet-full">{{detailStyle.full}}</text>
+      </scroll-view>
+      <view class="ws-sheet-foot">
+        <text class="ws-sheet-action {{selectedId === detailStyle.id ? 'ws-action-selected' : ''}}" catchtap="onSelectDetail">{{selectedId === detailStyle.id ? '✓ 已选这种写法' : '用这种写法'}}</text>
+      </view>
+    </view>
+  </view>
+</view>

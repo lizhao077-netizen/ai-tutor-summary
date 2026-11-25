@@ -1,0 +1,90 @@
+<view class="page">
+  <!-- 顶部栏 -->
+  <view wx:if="{{view !== 'home'}}" class="header">
+    <view wx:if="{{view === 'understand' || view === 'result'}}" class="back-btn" bindtap="onBack">
+      <text class="back-arrow">‹</text>
+      <text>返回</text>
+    </view>
+  </view>
+
+  <!-- ========== 首页（State A） ========== -->
+  <view wx:if="{{view === 'home'}}">
+    <view class="home-actions"><text class="home-settings" bindtap="onSettings">设置</text></view>
+    <view wx:if="{{creditEnabled}}" class="credit-bar"><text>{{creditLabel}}</text><text class="credit-link" bindtap="onCreditOpen">{{creditExhausted ? '获取卡密' : '兑换卡密'}} ›</text></view>
+
+    <view class="card home-input-card">
+      <input-area value="{{input}}" bindchange="onInputChange" />
+      <view class="separator input-separator" />
+      <view class="input-card-footer"><voice-bar isRecording="{{isRecording}}" correcting="{{correcting}}" hasInput="{{!!input && !isTranscript}}" bindvoicestart="onVoiceStart" bindvoicestop="onVoiceStop" bindcorrect="onCorrect" /><view class="input-footer-actions"><text class="clear-input {{!input ? 'clear-input-disabled' : ''}}" bindtap="onClearInput">清空</text></view></view>
+    </view>
+
+    <view class="transcript-row">
+      <view class="transcript-copy"><view class="transcript-icon">▣</view><view class="transcript-hint"><text class="transcript-title">有课堂录音总结？</text><text class="transcript-description">直接粘贴到上面的输入框即可</text></view></view>
+      <view class="transcript-actions"><text class="transcript-paste-btn" bindtap="onPasteClipboard">粘贴</text><text class="transcript-help-link" bindtap="onTranscriptHelpOpen">怎么获取？ ›</text></view>
+    </view>
+
+    <writing-styles selectedId="{{selectedStyle}}" bindselect="onSelectStyle" bindcancel="onCancelStyle" bindswipe="onStyleSwipe" />
+
+    <view wx:if="{{error}}" class="error-msg">{{error}}</view>
+
+    <generate-btn loading="{{understandingLoading}}" loadingLabel="{{isTranscript ? '正在整理这节课...' : '正在理解...'}}" disabled="{{!inputHasContent || loading || understandingLoading}}" bindgenerate="onUnderstand" />
+
+  </view>
+
+  <!-- ========== 理解确认（State B） ========== -->
+  <view wx:if="{{view === 'understand'}}">
+    <view wx:if="{{error}}" class="error-msg">{{error}}</view>
+
+    <view wx:if="{{understandingLoading}}" class="understand-loading"><view>{{isTranscript ? '正在整理这节课…' : '正在理解课堂记录…'}}</view><view wx:if="{{isTranscript}}" class="understand-loading-sub">会从课堂转写中找出适合写给家长的信息。</view></view>
+
+    <view wx:elif="{{understandingFailed}}" class="understand-fail">
+      <view class="understand-heading">阿力理解到</view>
+      <view class="understand-note">{{inputSummary}}</view>
+      <view class="understand-fail-body">
+        <view class="understand-fail-title">这次没整理好</view>
+        <view class="understand-fail-sub">{{isTranscript ? '刚才的课堂转写还在，可以返回修改或再整理一次。' : '刚才的课堂记录还在，可以再试一次，也可以直接写给家长。'}}</view>
+      </view>
+      <view class="understand-fail-actions">
+        <button class="btn btn-outline btn-lg understand-fail-btn" bindtap="onUnderstandRetry">重新整理</button>
+        <button wx:if="{{isTranscript}}" class="btn btn-primary btn-lg understand-fail-btn" bindtap="onEditOriginal">返回修改</button>
+        <button wx:else class="btn btn-primary btn-lg understand-fail-btn" bindtap="onDirectGenerate">直接写给家长</button>
+      </view>
+    </view>
+
+    <understanding-view wx:else understanding="{{understanding}}" focusIndex="{{focusIndex}}" supplement="{{supplement}}" styleLabel="{{styleLabel}}" inputSummary="{{inputSummary}}" lessonDate="{{lessonDate}}" lessonDateLabel="{{lessonDateLabel}}" lessonDateIsToday="{{lessonDateIsToday}}" subject="{{feedbackSubject}}" performanceSelections="{{performanceSelections}}" performanceCustom="{{performanceCustom}}" isTranscript="{{isTranscript}}" bindfieldchange="onUnderstandingFieldChange" bindfocuschange="onFocusChange" bindsupplementchange="onSupplementChange" bindperformanceselect="onPerformanceSelect" bindperformancecustom="onPerformanceCustom" bindaudiencechange="onAudienceChange" binddatechange="onLessonDateChange" bindeditoriginal="onEditOriginal" bindstylechange="onStyleChangeFromUnderstanding" bindsubmit="onWriteToParent" />
+  </view>
+
+  <!-- ========== 成品草稿（State C） ========== -->
+  <view wx:if="{{view === 'result'}}">
+    <view wx:if="{{error}}" class="error-msg">{{error}}</view>
+
+    <draft-view draftText="{{draftText}}" loading="{{loading}}" copied="{{copied}}" factsDirty="{{factsDirty}}" summaryOpen="{{summaryOpen}}" inputSummary="{{inputSummary}}" lessonDate="{{lessonDate}}" lessonDateLabel="{{lessonDateLabel}}" lessonDateIsToday="{{lessonDateIsToday}}" subject="{{feedbackSubject}}" understanding="{{understanding}}" focusIndex="{{focusIndex}}" styleLabel="{{styleLabel}}" binddraftinput="onDraftInput" bindtogglesummary="onToggleSummary" binddatechange="onLessonDateChange" bindfieldchange="onUnderstandingFieldChange" bindfocuschange="onFocusChange" bindstylechange="onStyleChangeFromUnderstanding" bindregenerate="onRegenerate" bindcopy="onCopy" bindsectioncopy="onCopySection" />
+
+    <view wx:if="{{draftText && !loading && !factsDirty}}" class="quick-actions-wrap">
+      <quick-actions loading="{{loading}}" bindaction="onQuickAction" />
+    </view>
+  </view>
+
+  <view wx:if="{{transcriptHelpOpen}}" class="transcript-help-mask" bindtap="onTranscriptHelpClose">
+    <view class="transcript-help-sheet" catchtap="noop">
+      <view class="transcript-help-header"><text class="transcript-help-title">怎么获取课堂转写？</text><text class="transcript-help-close" bindtap="onTranscriptHelpClose">×</text></view>
+      <view class="transcript-help-section"><view class="transcript-help-heading">先看看手机录音机</view><view class="transcript-help-body">很多手机自带的录音机支持转文字。上课时录音，下课后生成文字，再复制全文粘贴到这里。</view></view>
+      <view class="transcript-help-section"><view class="transcript-help-heading">也可以使用其他转写工具</view><view class="transcript-help-body">1. 使用飞书妙记等工具开始录音\n2. 下课后生成课堂转写\n3. 复制全文，回到阿力粘贴</view><view class="transcript-help-note">讯飞听见等其他转写工具也可以。</view></view>
+      <button class="btn btn-primary btn-lg btn-block transcript-help-done" bindtap="onTranscriptHelpClose">知道了</button>
+    </view>
+  </view>
+
+  <view wx:if="{{creditDialogOpen}}" class="credit-mask" bindtap="onCreditClose">
+    <view class="credit-sheet" catchtap="noop">
+      <view class="credit-heading"><text>{{creditExhausted ? '获取或兑换卡密' : '兑换卡密'}}</text><text bindtap="onCreditClose">×</text></view>
+      <view class="credit-note">没有卡密？加微信联系我获取。卡密可在网页和小程序共用，请妥善保存。</view>
+      <view class="credit-contact"><text>微信号：{{contactWechat}}</text><text class="credit-copy" bindtap="onContactCopy">复制微信号</text></view>
+      <input class="credit-input" value="{{creditInput}}" placeholder="输入卡密" bindinput="onCreditInput" />
+      <view wx:if="{{creditError}}" class="credit-error">{{creditError}}</view>
+      <button class="btn btn-primary btn-lg btn-block" disabled="{{creditBusy}}" bindtap="onCreditSubmit">{{creditBusy ? '正在兑换...' : '确认兑换'}}</button>
+    </view>
+  </view>
+
+  <!-- Toast -->
+  <toast message="{{toast}}" visible="{{toastVisible}}" bindclose="onToastClose" />
+</view>

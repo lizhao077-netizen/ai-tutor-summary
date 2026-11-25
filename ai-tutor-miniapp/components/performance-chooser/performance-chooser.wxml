@@ -1,0 +1,18 @@
+<view class="pc">
+  <view class="pc-heading">课堂表现</view>
+  <input class="pc-note" value="{{note}}" placeholder="未提及，可直接修改" maxlength="300" bindinput="onNoteInput" />
+  <view wx:if="{{tags.length > 0}}" class="pc-tags">
+    <text wx:for="{{tags}}" wx:key="*this" class="pc-tag">{{item}}</text>
+  </view>
+  <view class="pc-chips pc-common-chips">
+    <view wx:for="{{commonOptions}}" wx:key="label" wx:for-item="opt" class="pc-chip {{opt.active ? 'pc-chip-active' : ''}}" data-group="{{opt.groupKey}}" data-label="{{opt.label}}" bindtap="onSelectOption">{{opt.label}}</view>
+  </view>
+  <view wx:for="{{advancedGroups}}" wx:key="key" wx:for-item="group" class="pc-group">
+    <view class="pc-group-label">{{group.label}}</view>
+    <view class="pc-chips">
+      <view wx:for="{{group.options}}" wx:key="label" wx:for-item="opt" class="pc-chip {{opt.active ? 'pc-chip-active' : ''}}" data-group="{{group.key}}" data-label="{{opt.label}}" bindtap="onSelectOption">{{opt.label}}</view>
+    </view>
+  </view>
+  <view class="pc-more" bindtap="onToggleExpand">{{expanded ? '收起' : '更多'}}</view>
+  <input class="pc-custom" value="{{customValue}}" placeholder="其他课堂表现（可选）" maxlength="200" bindinput="onCustomInput" />
+</view>

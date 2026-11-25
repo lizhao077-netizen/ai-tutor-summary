@@ -1,0 +1,4 @@
+<view class="voice-bar">
+  <button class="btn btn-ghost btn-sm" bindtap="onVoice"><text class="icon">{{isRecording ? '⏹' : '🎙'}}</text><text>{{isRecording ? '停止录音' : '语音说一说'}}</text></button>
+  <button class="btn btn-ghost btn-sm" bindtap="onCorrect" disabled="{{!hasInput || correcting}}"><text class="icon">✎</text><text>{{correcting ? '修正中' : '修正'}}</text></button>
+</view>

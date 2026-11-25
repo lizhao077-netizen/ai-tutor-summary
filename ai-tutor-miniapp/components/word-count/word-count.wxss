@@ -1,0 +1,33 @@
+.word-count {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+.label {
+  font-size: 24rpx;
+  color: var(--color-text-secondary);
+  flex-shrink: 0;
+}
+.chip {
+  padding: 6rpx 20rpx;
+  font-size: 24rpx;
+  border-radius: 40rpx;
+  border: 1rpx solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text-secondary);
+  line-height: 1.4;
+}
+.chip-active {
+  background: var(--color-primary);
+  color: #fff;
+  border-color: var(--color-primary);
+}
+.custom-input {
+  width: 120rpx;
+  height: 48rpx;
+  padding: 0 12rpx;
+  font-size: 24rpx;
+  text-align: center;
+  border: 1rpx solid var(--color-border);
+  border-radius: var(--radius);
+}

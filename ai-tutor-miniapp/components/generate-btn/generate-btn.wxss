@@ -1,0 +1,28 @@
+.generate-spacer {
+  height: calc(176rpx + env(safe-area-inset-bottom));
+}
+.generate-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  padding: 20rpx 48rpx calc(20rpx + env(safe-area-inset-bottom));
+  border-top: 1rpx solid var(--color-border);
+  background: rgba(255, 255, 255, 0.96);
+}
+.generate-bar .btn {
+  min-height: 104rpx;
+  border-radius: 16rpx;
+  font-size: 34rpx;
+  font-weight: 600;
+}
+.spinner {
+  display: inline-block;
+  animation: spin 1s linear infinite;
+  margin-right: 8rpx;
+}
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}

@@ -1,0 +1,22 @@
+:host {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+.voice-bar {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  gap: 8rpx;
+}
+.icon { font-size: 28rpx; }
+.voice-bar .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  padding-left: 8rpx;
+  padding-right: 8rpx;
+  color: var(--color-text);
+  white-space: nowrap;
+}

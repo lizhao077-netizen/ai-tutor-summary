@@ -1,0 +1,27 @@
+<view class="uf">
+  <view wx:if="{{classText}}" class="uf-field">
+    <view class="uf-label">今天讲了</view>
+    <textarea class="uf-input uf-textarea" value="{{classText}}" bindinput="onClassInput" auto-height />
+  </view>
+  <view wx:if="{{showPerformance && (understanding.performanceNote || understanding.performanceTags.length > 0)}}" class="uf-field">
+    <view class="uf-label">课堂表现</view>
+    <input class="uf-input" value="{{understanding.performanceNote || ''}}" bindinput="onPerfInput" />
+    <view wx:if="{{understanding.performanceTags.length > 0}}" class="uf-tags">
+      <text wx:for="{{understanding.performanceTags}}" wx:key="*this" class="uf-tag">{{item}}</text>
+    </view>
+  </view>
+  <view wx:if="{{understanding.homework}}" class="uf-field">
+    <view class="uf-label">作业安排</view>
+    <input class="uf-input" value="{{understanding.homework}}" bindinput="onHomeworkInput" />
+  </view>
+  <view wx:if="{{understanding.nextClass}}" class="uf-field">
+    <view class="uf-label">下节课</view>
+    <input class="uf-input" value="{{understanding.nextClass}}" bindinput="onNextClassInput" />
+  </view>
+  <view class="uf-field uf-focus">
+    <view class="uf-label">反馈重点</view>
+    <picker mode="selector" range="{{focusOptions}}" value="{{focusIndex}}" bindchange="onFocusChange">
+      <view class="uf-focus-value">{{focusLabel}}</view>
+    </picker>
+  </view>
+</view>

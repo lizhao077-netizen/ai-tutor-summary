@@ -1,0 +1,14 @@
+{
+  "enableShareAppMessage": true,
+  "enableShareTimeline": true,
+  "usingComponents": {
+    "input-area": "/components/input-area/input-area",
+    "voice-bar": "/components/voice-bar/voice-bar",
+    "writing-styles": "/components/writing-styles/writing-styles",
+    "generate-btn": "/components/generate-btn/generate-btn",
+    "understanding-view": "/components/understanding-view/understanding-view",
+    "draft-view": "/components/draft-view/draft-view",
+    "quick-actions": "/components/quick-actions/quick-actions",
+    "toast": "/components/toast/toast"
+  }
+}

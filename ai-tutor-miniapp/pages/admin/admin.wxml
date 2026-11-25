@@ -1,0 +1,95 @@
+<!-- ═══ 密码验证 ═══ -->
+<view wx:if="{{!authenticated}}" class="password-gate">
+  <view class="gate-title">数据后台</view>
+  <view class="gate-subtitle">请输入访问密码</view>
+  <input class="gate-input" type="password" placeholder="访问密码" value="{{password}}" bindinput="onPasswordInput" bindconfirm="onLogin" />
+  <button class="btn btn-primary gate-btn" bindtap="onLogin">进入</button>
+</view>
+
+<!-- ═══ 已验证 ═══ -->
+<view wx:if="{{authenticated}}" class="page">
+  <!-- 标题 -->
+  <view class="header">
+    <view class="title">数据后台</view>
+    <view class="subtitle">
+      {{tab === 'overview' ? '今日数据概览' : '详细生成记录'}}
+    </view>
+    <view class="refresh-link" bindtap="onRefresh">刷新</view>
+  </view>
+
+  <!-- Tab 切换 -->
+  <view class="tabs">
+    <button class="tab {{tab === 'overview' ? 'tab-active' : ''}}" data-tab="overview" bindtap="onTabChange">数据概览</button>
+    <button class="tab {{tab === 'records' ? 'tab-active' : ''}}" data-tab="records" bindtap="onTabChange">详细记录</button>
+  </view>
+
+  <!-- 错误 -->
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+
+  <!-- ═══ 数据概览 ═══ -->
+  <view wx:if="{{tab === 'overview' && stats}}" class="stats-grid">
+    <view class="stat-card">
+      <view class="stat-label">生成次数</view>
+      <view class="stat-value">{{stats.genCount}}</view>
+    </view>
+    <view class="stat-card">
+      <view class="stat-label">复制率</view>
+      <view class="stat-value {{stats.copyRate >= 60 ? 'green' : ''}}">{{stats.copyRate}}%</view>
+      <view class="stat-sub">{{stats.copyCount}} 次复制</view>
+    </view>
+    <view class="stat-card">
+      <view class="stat-label">直复制率</view>
+      <view class="stat-value {{stats.directCopyRate >= 50 ? 'green' : ''}}">{{stats.directCopyRate}}%</view>
+      <view class="stat-sub">{{stats.directCopyCount}} 次</view>
+    </view>
+    <view class="stat-card">
+      <view class="stat-label">平均修改次数</view>
+      <view class="stat-value">{{stats.avgIterations}}</view>
+    </view>
+  </view>
+
+  <!-- ═══ 详细记录 ═══ -->
+  <view wx:if="{{tab === 'records' && recordsData}}">
+    <view class="records-count">共 {{recordsData.total}} 条记录</view>
+
+    <view wx:for="{{recordsData.records}}" wx:key="id" class="record-card" bindtap="onToggleExpand" data-id="{{item.id}}">
+      <view class="record-row">
+        <view class="record-meta">
+          <text class="record-time">{{item.created_at.slice(5, 19)}}</text>
+        </view>
+        <view class="record-actions">
+          <text wx:if="{{item.copied}}" class="tag green">已复制</text>
+          <text wx:if="{{item.used_voice}}" class="tag blue">语音</text>
+          <text class="tag">{{['','数学','物理','化学','英语','语文','历史','地理','生物','政治'][item.iteration_count || 0] || ''}}</text>
+        </view>
+      </view>
+
+      <view class="record-input">{{item.input_text.slice(0, 80)}}{{item.input_text.length > 80 ? '...' : ''}}</view>
+
+      <!-- 展开详情 -->
+      <view wx:if="{{expandedIds[item.id]}}" class="expanded">
+        <view class="section">
+          <view class="section-label">原始输入</view>
+          <view class="section-body">{{item.input_text}}</view>
+        </view>
+        <view wx:if="{{item.output_text}}" class="section">
+          <view class="section-label">生成输出</view>
+          <view class="section-body">{{item.output_text}}</view>
+        </view>
+        <view wx:if="{{item.actions.length}}" class="section">
+          <view class="section-label">操作流水</view>
+          <view wx:for="{{item.actions}}" wx:key="index" wx:for-item="act" class="action-item">
+            {{act.action_type}}
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 分页 -->
+    <view wx:if="{{recordsData.total > recordsData.limit}}" class="pagination">
+      <button class="btn btn-outline btn-sm" bindtap="onPrevPage" disabled="{{page <= 1}}">上一页</button>
+      <text class="page-info">{{page}} / {{Math.ceil(recordsData.total / recordsData.limit)}}</text>
+      <button class="btn btn-outline btn-sm" bindtap="onNextPage">下一页</button>
+    </view>
+  </view>
+</view>

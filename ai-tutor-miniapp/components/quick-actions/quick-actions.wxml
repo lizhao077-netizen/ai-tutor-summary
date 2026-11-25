@@ -1,0 +1,5 @@
+<view class="qa">
+  <view class="qa-grid">
+    <button wx:for="{{actions}}" wx:key="*this" class="qa-item" data-label="{{item}}" bindtap="onAction" disabled="{{loading}}">{{item}}</button>
+  </view>
+</view>

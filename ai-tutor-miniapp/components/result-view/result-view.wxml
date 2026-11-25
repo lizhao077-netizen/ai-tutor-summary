@@ -1,0 +1,26 @@
+<view wx:if="{{text || loading}}" class="result-root">
+  <!-- 标题栏 -->
+  <view class="result-header">
+    <text class="text-lg font-medium">已生成课后反馈</text>
+    <button class="btn btn-outline btn-sm" bindtap="onCopy" disabled="{{!text}}">
+      <text>{{copied ? '✓ 已复制' : '📋 一键复制'}}</text>
+    </button>
+  </view>
+
+  <!-- 加载占位 -->
+  <view wx:if="{{loading && !text}}" class="loading-placeholder">
+    <text class="text-muted">正在生成...</text>
+  </view>
+
+  <!-- 分段卡片 -->
+  <view wx:for="{{sections}}" wx:key="label" class="card feedback-card">
+    <view class="card-header">
+      <text class="label-icon">{{icons[item.label] || '📝'}}</text>
+      <text class="label-text">{{item.label}}</text>
+    </view>
+    <view class="card-body">{{item.content}}</view>
+  </view>
+
+  <!-- 流式加载指示器 -->
+  <view wx:if="{{loading && text}}" class="loading-bar" />
+</view>

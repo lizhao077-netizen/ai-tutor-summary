@@ -1,0 +1,3 @@
+<view wx:if="{{visible && message}}" class="toast-container">
+  <view class="toast">{{message}}</view>
+</view>

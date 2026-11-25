@@ -1,0 +1,44 @@
+.uf { }
+.uf-field {
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid var(--color-border);
+}
+.uf-field:last-child { border-bottom: none; }
+.uf-label {
+  font-size: 24rpx;
+  color: var(--color-text-secondary);
+  margin-bottom: 8rpx;
+}
+.uf-input {
+  width: 100%;
+  min-height: 48rpx;
+  font-size: 30rpx;
+  line-height: 1.6;
+}
+.uf-textarea {
+  min-height: 72rpx;
+  padding: 0;
+}
+.uf-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx;
+  margin-top: 8rpx;
+}
+.uf-tag {
+  font-size: 22rpx;
+  color: var(--color-text-secondary);
+  background: var(--color-muted-bg);
+  border-radius: 40rpx;
+  padding: 4rpx 16rpx;
+}
+.uf-focus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.uf-focus .uf-label { margin-bottom: 0; }
+.uf-focus-value {
+  font-size: 30rpx;
+  color: var(--color-primary);
+}

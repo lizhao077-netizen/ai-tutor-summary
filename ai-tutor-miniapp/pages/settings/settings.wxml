@@ -1,0 +1,32 @@
+<view class="page">
+  <!-- 返回按钮 -->
+  <view class="back-row">
+    <button class="btn btn-ghost" bindtap="onBack">
+      ‹ 返回首页
+    </button>
+  </view>
+
+  <!-- 学生信息 -->
+  <view class="card">
+    <view class="card-title">学生信息管理</view>
+    <view class="card-desc">设置学生姓名，系统将在语音修正时自动识别</view>
+    <textarea class="names-input" value="{{studentNames}}" placeholder="张三、李四" auto-height bindinput="onStudentNamesInput" />
+  </view>
+
+  <!-- 内容改进偏好 -->
+  <view class="card">
+    <view class="card-title">帮助改进反馈质量</view>
+    <view class="card-desc">保存生成稿和最终修改稿，用于优化反馈表达。关闭后不影响生成和复制。</view>
+    <view class="consent-row">
+      <text class="text-muted text-sm">{{contentConsent ? '已开启' : '已关闭'}}</text>
+      <switch checked="{{contentConsent}}" bindchange="onConsentToggle" />
+    </view>
+  </view>
+
+  <!-- 历史记录（占位） -->
+  <view class="card">
+    <view class="card-title">历史记录</view>
+    <view class="card-desc">查看之前生成的课后反馈</view>
+    <view class="text-muted text-xs">即将上线</view>
+  </view>
+</view>

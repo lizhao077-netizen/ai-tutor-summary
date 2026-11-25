@@ -1,0 +1,24 @@
+.qa {
+  padding: 0 32rpx;
+  margin-top: 8rpx;
+}
+.qa-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4rpx 24rpx;
+}
+.qa-item {
+  width: 100%;
+  text-align: left;
+  font-size: 26rpx;
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 8rpx 0;
+  line-height: 1.5;
+  margin: 0;
+}
+.qa-item::after {
+  border: none;
+}

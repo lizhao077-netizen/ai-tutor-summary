@@ -1,0 +1,6 @@
+{
+  "component": true,
+  "usingComponents": {
+    "understanding-fields": "/components/understanding-fields/understanding-fields"
+  }
+}

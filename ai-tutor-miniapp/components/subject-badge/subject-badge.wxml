@@ -1,0 +1,22 @@
+<view class="subject-section">
+  <view wx:if="{{!studentNames}}" class="dashed-btn" bindtap="onTap">
+    <text>开启学科术语增强，提升识别准确率</text>
+    <text class="arrow">›</text>
+  </view>
+
+  <view wx:else class="card enhance-card">
+    <view class="flex-row" style="justify-content: space-between;">
+      <text class="text-base font-medium">学科术语增强</text>
+      <text class="badge badge-green">已开启</text>
+    </view>
+    <view wx:if="{{subject}}" class="mt-16">
+      <text class="badge badge-blue">{{subject}}</text>
+      <text class="text-xs text-muted mt-8" style="display:block;">
+        将精准识别{{subject}}相关术语
+      </text>
+    </view>
+    <view class="mt-16" bindtap="onTap">
+      <text class="text-xs text-muted">管理识别词库 ›</text>
+    </view>
+  </view>
+</view>

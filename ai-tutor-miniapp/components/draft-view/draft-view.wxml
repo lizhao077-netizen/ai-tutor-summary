@@ -1,0 +1,41 @@
+<view class="dv">
+  <view class="dv-summary-toggle" bindtap="onToggleSummary">
+    <text>课堂记录与理解结果</text>
+    <text class="dv-summary-arrow">{{summaryOpen ? '收起 ‹' : '查看 ›'}}</text>
+  </view>
+  <view wx:if="{{summaryOpen}}" class="dv-summary">
+    <picker mode="date" value="{{lessonDate}}" bindchange="onLessonDateChange"><view class="dv-date"><text>上课日期</text><text wx:if="{{subject}}" class="dv-date-subject">{{subject}}</text><text class="dv-date-value">{{lessonDateLabel}}</text><text wx:if="{{lessonDateIsToday}}" class="dv-date-today">今天</text><text class="dv-date-arrow">⌄</text></view></picker>
+    <text class="dv-summary-note">{{inputSummary}}</text>
+    <view wx:if="{{understanding}}">
+      <understanding-fields understanding="{{understanding}}" focusIndex="{{focusIndex}}" bindfieldchange="onFieldChange" bindfocuschange="onFocusChange" />
+      <view wx:if="{{styleLabel}}" class="dv-style">
+        <text class="dv-style-text">写法　{{styleLabel}}</text>
+        <text class="dv-style-change" bindtap="onStyleChange">更换</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="dv-title">准备发给家长的内容</view>
+  <view class="dv-helper">可以直接改成你平时会说的话</view>
+
+  <view wx:if="{{factsDirty}}" class="dv-warning">课堂信息有修改，下面这段还是修改前的版本。</view>
+
+  <view wx:if="{{preamble}}" class="dv-preamble">{{preamble}}</view>
+
+  <swiper class="dv-swiper" current="{{activeIndex}}" next-margin="64rpx" bindchange="onSwiperChange">
+    <swiper-item wx:for="{{sections}}" wx:for-item="section" wx:for-index="index">
+      <view class="dv-card">
+        <view class="dv-card-header"><text class="dv-card-title">{{section.heading}}</text><view class="dv-card-actions"><text class="dv-card-action {{loading ? 'dv-card-action-disabled' : ''}}" data-index="{{index}}" bindtap="onEditSection">{{editingIndex === index ? '完成' : '编辑'}}</text><text class="dv-card-action {{!section.body || loading ? 'dv-card-action-disabled' : ''}}" data-index="{{index}}" bindtap="onCopySection">复制</text></view></view>
+        <textarea wx:if="{{editingIndex === index}}" class="dv-card-editor" value="{{section.body}}" data-index="{{index}}" maxlength="-1" cursor-spacing="120" bindinput="onSectionInput" />
+        <view wx:else class="dv-card-body"><text class="dv-card-text">{{section.body || (loading ? '正在生成…' : '')}}</text></view>
+      </view>
+    </swiper-item>
+  </swiper>
+
+  <view class="dv-indicator"><view class="dv-dots"><view wx:for="{{sections}}" wx:for-index="index" class="dv-dot {{activeIndex === index ? 'dv-dot-active' : ''}}" /></view><text class="dv-page">{{activeIndex + 1}} / {{sections.length}}</text></view>
+
+  <view class="dv-bar">
+    <button wx:if="{{factsDirty}}" class="btn btn-primary btn-lg btn-block" bindtap="onRegenerate">重新写一版</button>
+    <button wx:else class="btn btn-primary btn-lg btn-block" disabled="{{!draftText || loading}}" bindtap="onCopy">{{copied ? '✓ 已复制' : '一键复制全部'}}</button>
+  </view>
+</view>

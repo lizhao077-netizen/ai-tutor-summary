@@ -1,0 +1,29 @@
+<view class="uv">
+  <view class="uv-heading">阿力理解到</view>
+  <view wx:if="{{isTranscript}}" class="uv-source">根据课堂转写整理</view>
+  <picker mode="date" value="{{lessonDate}}" bindchange="onLessonDateChange"><view class="uv-date"><text>上课日期</text><text wx:if="{{subject}}" class="uv-date-subject">{{subject}}</text><text class="uv-date-value">{{lessonDateLabel}}</text><text wx:if="{{lessonDateIsToday}}" class="uv-date-today">今天</text><text class="uv-date-arrow">⌄</text></view></picker>
+  <view class="uv-note">
+    <text class="uv-note-text">{{inputSummary}}</text>
+    <text class="uv-note-edit" bindtap="onEditOriginal">修改</text>
+  </view>
+  <view class="uv-audience">
+    <text class="uv-audience-label">这份反馈写给</text>
+    <view class="uv-audience-options">
+      <view class="uv-audience-option {{understanding.audience !== 'group' ? 'uv-audience-option-active' : ''}}" data-value="individual" bindtap="onAudienceChange">一对一</view>
+      <view class="uv-audience-option {{understanding.audience === 'group' ? 'uv-audience-option-active' : ''}}" data-value="group" bindtap="onAudienceChange">班课</view>
+    </view>
+  </view>
+  <understanding-fields understanding="{{understanding}}" focusIndex="{{focusIndex}}" showPerformance="{{false}}" bindfieldchange="onFieldChange" bindfocuschange="onFocusChange" />
+  <performance-chooser note="{{understanding.performanceNote || ''}}" tags="{{understanding.performanceTags || []}}" selections="{{performanceSelections}}" customValue="{{performanceCustom}}" bindnotechange="onPerformanceNoteChange" bindselect="onPerformanceSelect" bindcustom="onPerformanceCustom" />
+  <view class="uv-supplement">
+    <text class="uv-supplement-toggle" bindtap="toggleSupplement">＋ 补充更多</text>
+    <textarea wx:if="{{supplementOpen}}" class="uv-supplement-input" value="{{supplement}}" placeholder="还有想补充的课堂细节…" bindinput="onSupplementInput" auto-height />
+  </view>
+  <view wx:if="{{styleLabel}}" class="uv-style">
+    <text class="uv-style-text">写法　{{styleLabel}}</text>
+    <text class="uv-style-change" bindtap="onStyleChange">更换</text>
+  </view>
+  <view class="uv-bar">
+    <button class="btn btn-primary btn-lg btn-block" bindtap="onSubmit">写给家长</button>
+  </view>
+</view>

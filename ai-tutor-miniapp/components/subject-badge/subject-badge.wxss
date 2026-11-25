@@ -1,0 +1,14 @@
+.subject-section { padding: 0 32rpx; margin-top: 24rpx; }
+.dashed-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20rpx 32rpx;
+  border: 1rpx dashed var(--color-border);
+  border-radius: var(--radius-lg);
+  font-size: 28rpx;
+  color: var(--color-text-secondary);
+}
+.arrow { font-size: 36rpx; color: var(--color-border); }
+.enhance-card { background: var(--color-muted-bg); border: none; }
+.font-medium { font-weight: 500; }

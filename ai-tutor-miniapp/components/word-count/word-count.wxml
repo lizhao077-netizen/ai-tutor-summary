@@ -1,0 +1,5 @@
+<view class="word-count">
+  <text class="label">目标字数</text>
+  <button wx:for="{{['200', '300', '400', '500']}}" wx:key="*this" class="chip {{value === item ? 'chip-active' : ''}}" data-n="{{item}}" bindtap="onPreset">{{item}}</button>
+  <input class="custom-input" type="number" value="{{value}}" placeholder="自定义" min="50" max="2000" bindinput="onCustomInput" />
+</view>

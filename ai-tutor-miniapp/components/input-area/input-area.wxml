@@ -1,0 +1,3 @@
+<view class="input-area">
+  <textarea class="main-input" value="{{value}}" placeholder="今天这节课怎么样？随便说就行，比如讲了什么、课堂表现怎么样、留了什么作业……" maxlength="-1" cursor-spacing="120" bindinput="onInput" />
+</view>

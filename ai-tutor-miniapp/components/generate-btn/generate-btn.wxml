@@ -1,0 +1,7 @@
+<view class="generate-spacer" />
+<view class="generate-bar">
+  <button class="btn btn-primary btn-lg btn-block" disabled="{{disabled || loading}}" bindtap="onTap">
+    <text wx:if="{{loading}}" class="spinner">⟳</text>
+    {{loading ? loadingLabel : '帮我整理'}}
+  </button>
+</view>
