@@ -1,0 +1,23 @@
+# Local project context and agent handoffs
+AGENTS.md
+PROJECT_MEMORY.md
+.codex-claude-bridge/
+.codex-hermes-bridge/
+.playwright-cli/
+
+# Mini-program and local verification artifacts
+ai-tutor-miniapp/
+xiaochengxu/
+prc/
+output/
+tests/
+docs/
+scripts/
+
+# Private or local-only material
+fankuishili.txt
+*.docx
+*.pdf
+*.jpg
+*.jpeg
+*.png

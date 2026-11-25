@@ -49,3 +49,24 @@ CLAUDE.md
 README.md
 PROJECT_PLAN.md
 future-improvements.md
+fankuishili.txt
+
+.env*
+
+# encrypted workstation migration bundles and separate keys
+/output/migration-*/
+
+# agent bridge task logs (local only, may contain transcripts)
+/.codex-claude-bridge/
+/.codex-hermes-bridge/
+
+# local-only visual references and previews
+/prc/
+/xiaochengxu/
+
+# workspace-side memory entrypoint (machine-specific absolute paths)
+/PROJECT_MEMORY.md
+
+# historical audit snapshot (superseded, see docs/)
+/审计报告.md
+

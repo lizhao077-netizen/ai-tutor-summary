@@ -6,6 +6,7 @@
     "dev": "next dev",
     "dev:clean": "node -e \"require('fs').rmSync('.next',{recursive:true,force:true})\" && npx next dev -p 3000",
     "build": "next build",
+    "test:credits": "node --test tests/credits-sql.test.mjs tests/issue-credit-codes.test.mjs",
     "start": "next start",
     "lint": "next lint"
   },
@@ -22,6 +23,7 @@
     "tailwindcss-animate": "^1.0.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.17",
     "@types/node": "^20",
     "@types/react": "^18",
     "@types/react-dom": "^18",
