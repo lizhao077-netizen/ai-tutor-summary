@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import { createClient, DEFAULT_MODEL, getModelRequestError, getNonThinkingParams } from "@/lib/openai";
 import { detectSubjectByKeywords, SUBJECT_OPTIONS } from "@/lib/subject-detection";
+import { checkSubjectFallbackBudget } from "@/lib/ratelimit";
 
 const SUBJECT_LIST = SUBJECT_OPTIONS.join("、");
 
@@ -26,6 +27,13 @@ export async function POST(req: Request) {
   const localSubject = detectSubjectByKeywords(text);
   if (localSubject) {
     return Response.json({ subject: localSubject });
+  }
+
+  // 关键词未命中才走模型；这是本接口唯一的成本路径，且客户端会随输入高频调用，
+  // 因此单独计预算。越限时静默返回空学科——学科徽标是增强信息，不能打断主流程。
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  if (!checkSubjectFallbackBudget(ip)) {
+    return Response.json({ subject: "" });
   }
 
   const systemPrompt = `你是一个学科分类助手。根据用户输入的教学内容，判断属于以下哪个学科：${SUBJECT_LIST}。只输出学科名称，不要添加任何解释。如果无法判断，输出"未知"。`;
