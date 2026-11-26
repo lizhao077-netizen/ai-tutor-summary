@@ -33,11 +33,11 @@
 
 | # | 项 | 状态 | 依据/说明 |
 |---|---|---|---|
-| B1 | 生产执行 `lib/migrations-phase1.sql` | ❓ | 需要生产库权限；2026-08-21 记录显示生产 `/api/log` 返回 `degraded: true`，说明增量字段缺失 |
-| B2 | 生产/测试库为 `service_role` 补 GRANT | ❌ | 脚本已补，但存量环境需手工执行；测试库实测仍 403 `42501` |
-| B3 | 重跑 `lib/migrations-credits.sql` 切到免费优先 | ❌ | 函数是 `create or replace`，两个库都还是「卡优先」 |
+| B1 | 生产执行 `lib/migrations-phase1.sql` | ✅ | 2026-11-25 已执行：generation_logs 补 8 列、action_logs 补 5 列、新建 12 个索引、status 按 `completed` 回填（88 completed / 16 started），行数保持 104/2460/10 |
+| B2 | 生产/测试库为 `service_role` 补 GRANT | ✅ 生产 / ❌ 测试库 | 生产 ACL 本来就完整（`arwdDxtm`），无需改动；测试库仍缺 GRANT |
+| B3 | 重跑 `lib/migrations-credits.sql` 切到免费优先 | ❌ | 函数是 `create or replace`，测试库仍是「卡优先」；生产未装计费，暂不影响 |
 | B4 | 计费迁移上生产 | ❌（可延后） | `CREDITS_ENABLED` 默认 false，未启用前不必须 |
-| B5 | `action_logs` 的 `event_id` 列与持久去重 | ❓ | 11-23 记录该列不存在，当前依赖客户端随机 ID，跨实例去重不可靠 |
+| B5 | `action_logs` 的 `event_id` 列与持久去重 | ✅ | 迁移后线上 `/api/log` 返回 `degraded:false`，实测 event_id/installation_id/session_id/source 均落库 |
 
 ### C. 质量验证
 
