@@ -53,7 +53,7 @@
 | # | 项 | 状态 | 依据/说明 |
 |---|---|---|---|
 | D1 | 全站费用硬上限 | ❌ | `lib/ratelimit.ts` 仍是进程内 Map，多实例/冷启动可绕过；Vercel Firewall 无自定义规则 |
-| D2 | `/api/detect-subject` 限流 | ❌ | 该路由无 `checkIpRateLimit`，可被无限调用 |
+| D2 | `/api/detect-subject` 限流 | ✅ | 2026-11-25 已补：关键词命中零成本不限次，模型兜底独立预算 20 次/分钟/IP、500 次/日，越限静默降级；`scripts/verify-subject-limit.cjs` 覆盖 |
 | D3 | 访问量统计 | ❌ | 未接入 `@vercel/analytics`，无法区分「没人来」和「来了没生成」 |
 | D4 | 密钥轮换 | ❌ | 测试库 secret 曾在聊天中传递；DeepSeek key 未更换 |
 | D5 | 生产 `ACCESS_PASSWORD` 强度 | ❓ | 需登录 Vercel 核对，不能在本地判断 |

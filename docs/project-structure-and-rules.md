@@ -110,7 +110,7 @@ flowchart TD
 | 转写抽取 | 单次 Flash JSON 抽取；只归属主课堂/当前学生，区分实际安排与题干假设，合并重复，考虑最终纠正状态；结尾最多重复 2,500 字并筛最多 12 条安排候选。分段 fallback 尚未实现。 | `lib/understanding-extractor.ts`, `lib/understanding.ts` |
 | 生成模型 | 默认 DeepSeek V4 Flash，非思考模式；可用 `x-user-api-key`、`x-api-base`、`x-model` 请求头覆盖提供方。抽取最多 1,200 输出 token、温度 0.1；反馈最多 800 输出 token、确认事实温度 0.2、直生温度 0.7。 | `lib/openai.ts`, `lib/understanding-extractor.ts`, `app/api/generate/route.ts` |
 | 快捷调整 | 简短一点、更委婉一点、多一点鼓励、更自然一点；简短目标约原稿 40%，上限约 45%，最低目标 80 字/上限 100 字。 | `lib/prompt.ts`, `app/api/generate/route.ts` |
-| 学科检测 | 先按固定九科关键词加权匹配；无唯一最高分时调用模型，最多送前 200 字；仅接受九科白名单。 | `lib/subject-detection.ts`, `app/api/detect-subject/route.ts` |
+| 学科检测 | 先按固定九科关键词加权匹配；无唯一最高分时调用模型，最多送前 200 字；仅接受九科白名单。关键词命中不限次；模型兜底单独计预算（每 IP 每分钟 `SUBJECT_MODEL_PER_MIN`=20、全实例每日 `SUBJECT_MODEL_DAILY`=500），越限静默返回空学科。 | `lib/subject-detection.ts`, `lib/ratelimit.ts`, `app/api/detect-subject/route.ts` |
 | 日期标题 | 默认北京时间当天；标题 `YYYY年M月D日[科目]课后反馈` 由客户端添加；科目优先理解结果，其次检测结果，未知省略；模型若返回重复标题会被去掉。 | `lib/feedback-date.ts`, 双端主页 |
 | 微信排版 | 固定顺序：本节内容、课堂表现、学习建议、课后作业、下节安排；纯文本标题独占一行、无空白行；未知旧标题映射为标准标题。结果按分区拆成可滑卡片，支持单区或全文复制。 | `lib/prompt.ts`, `lib/feedback-format.ts`, `app/components/DraftView.tsx`、小程序对应组件 |
 
