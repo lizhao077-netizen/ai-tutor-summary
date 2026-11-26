@@ -60,7 +60,7 @@ export function getVoiceSessionId() {
 }
 
 // ─── 内容改进偏好（content consent） ───
-// 只有用户主动开启时才保存反馈正文。
+// 默认保存反馈正文；用户可在设置页显式关闭。
 
 const CONTENT_CONSENT_KEY = "feedbackContentConsent";
 
@@ -73,7 +73,8 @@ export function getContentConsentState(): ContentConsentState {
 }
 
 export function getContentConsent(): boolean {
-  return getContentConsentState() === "true";
+  // 未设置视为开启（默认保存）；用户显式关闭后才停止保存正文。
+  return getContentConsentState() !== "false";
 }
 
 export function setContentConsent(value: boolean): void {

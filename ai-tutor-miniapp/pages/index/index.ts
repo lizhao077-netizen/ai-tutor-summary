@@ -99,7 +99,6 @@ Page({
     generatedText: "",
     factsDirty: false,
     summaryOpen: false,
-    _detectTimer: 0,
   },
 
   // ═══════════ 生命周期 ═══════════
@@ -118,7 +117,6 @@ Page({
       lessonDateLabel: formatFeedbackDate(today),
       lessonDateIsToday: true,
     });
-    this.startSubjectDetection();
     wx.showShareMenu({
       withShareTicket: false,
       menus: ["shareAppMessage", "shareTimeline"],
@@ -187,7 +185,7 @@ Page({
   },
 
   onUnload() {
-    if (this.data._detectTimer) clearTimeout(this.data._detectTimer);
+    // 学科判断改为点击「帮我整理」时执行一次，已无轮询定时器需要清理。
   },
 
   // ═══════════ 输入处理 ═══════════
@@ -215,6 +213,9 @@ Page({
       inputMode,
       inputCharBucket,
       isTranscript: inputMode === "transcript",
+      // 输入变了就丢弃上一次的学科判断，等下次点击「帮我整理」重新判断。
+      detectedSubject: "",
+      feedbackSubject: "",
     });
   },
 
@@ -274,24 +275,7 @@ Page({
     this.setData({ transcriptHelpOpen: false });
   },
 
-  // ─── 学科自动检测 ───
-
-  startSubjectDetection() {
-    let lastInput = "";
-    const check = () => {
-      const input = this.data.input.trim();
-      if (input !== lastInput) {
-        lastInput = input;
-        if (input.length >= 3) {
-          this.detectSubject(input);
-        } else {
-          this.setData({ detectedSubject: "", feedbackSubject: "" });
-        }
-      }
-      this.data._detectTimer = setTimeout(check, 800) as unknown as number;
-    };
-    this.data._detectTimer = setTimeout(check, 800) as unknown as number;
-  },
+  // ─── 学科判断 ───
 
   async detectSubject(text: string) {
     try {
@@ -432,6 +416,9 @@ Page({
     const input = this.data.input.trim();
     if (!input) return;
     const understandingStart = Date.now();
+
+    // 点击「帮我整理」时判断一次学科；理解结果自带学科时以理解结果为准。
+    if (!isRetry) void this.detectSubject(input);
 
     if (!isRetry) {
       trackValidInputStart({

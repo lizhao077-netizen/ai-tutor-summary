@@ -127,9 +127,8 @@ export default function Home() {
   const [creditRefreshKey, setCreditRefreshKey] = useState(0);
   const operationIdRef = useRef(newOperationId());
 
-  // 学科检测
+  // 学科检测（点击「帮我整理」时判断一次）
   const [detectedSubject, setDetectedSubject] = useState("");
-  const detectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // 设置
   const [studentNames, setStudentNames] = useState("");
@@ -170,25 +169,24 @@ export default function Home() {
     setContentConsentUI(getContentConsent());
   }, []);
 
-  // 学科自动检测
-  useEffect(() => {
-    if (input.trim().length < 3) { setDetectedSubject(""); return; }
-    if (detectTimer.current) clearTimeout(detectTimer.current);
-    detectTimer.current = setTimeout(async () => {
-      try {
-        const res = await fetch("/api/detect-subject", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: input.trim() }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setDetectedSubject(data.subject || "");
-        }
-      } catch { /* silent */ }
-    }, 800);
-    return () => { if (detectTimer.current) clearTimeout(detectTimer.current); };
-  }, [input]);
+  // 学科判断：只在点击「帮我整理」时判断一次；输入过程中不发请求。
+  const detectSubjectOnce = async (text: string) => {
+    const trimmed = text.trim();
+    if (trimmed.length < 3) { setDetectedSubject(""); return; }
+    try {
+      const res = await fetch("/api/detect-subject", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: trimmed }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      setDetectedSubject(data.subject || "");
+    } catch { /* silent */ }
+  };
+
+  // 输入变化后清空旧学科，避免拿到上一次内容的判断结果。
+  useEffect(() => { setDetectedSubject(""); }, [input]);
 
   useEffect(() => {
     if (isTranscript && !transcriptDetectedRef.current) {
@@ -443,6 +441,9 @@ export default function Home() {
     const inputTrim = input.trim();
     if (!inputTrim) return;
     const understandingStart = Date.now();
+
+    // 点击「帮我整理」时判断一次学科；理解结果自带学科时以理解结果为准（见 feedbackSubject）。
+    void detectSubjectOnce(inputTrim);
 
     if (!opts.isRetry) {
       trackValidInputStart({
