@@ -8,9 +8,10 @@ interface Props {
   disabled: boolean;
   onClick: () => void;
   loadingLabel?: string;
+  label?: string;
 }
 
-export default function GenerateButton({ loading, disabled, onClick, loadingLabel = "正在理解..." }: Props) {
+export default function GenerateButton({ loading, disabled, onClick, loadingLabel = "正在理解...", label = "帮我整理" }: Props) {
   return (
     <>
       <div aria-hidden="true" className="h-[calc(7.5rem+env(safe-area-inset-bottom))]" />
@@ -28,7 +29,7 @@ export default function GenerateButton({ loading, disabled, onClick, loadingLabe
               {loadingLabel}
             </>
           ) : (
-            "帮我整理"
+            label
           )}
         </Button>
         </div>

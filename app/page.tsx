@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { ChevronRight, ClipboardPaste, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import Header from "./components/Header";
 import InputArea from "./components/InputArea";
 import VoiceAIButtons from "./components/VoiceAIButtons";
@@ -9,7 +9,6 @@ import GenerateButton from "./components/GenerateButton";
 import UnderstandingView from "./components/UnderstandingView";
 import DraftView from "./components/DraftView";
 import QuickActions from "./components/QuickActions";
-import WritingStyles from "./components/WritingStyles";
 import SettingsPage from "./components/SettingsPage";
 import TranscriptHelpSheet from "./components/TranscriptHelpSheet";
 import CreditPanel from "./components/CreditPanel";
@@ -49,11 +48,7 @@ import {
   getVoiceWasUsed,
   resetVoiceUsed,
   markVoiceSessionUsed,
-  trackTemplateSectionView,
-  trackTemplateSwipe,
   trackTemplateSelect,
-  trackTemplateChange,
-  trackTemplateCancel,
   trackValidInputStart,
   trackUnderstandingSubmit,
   trackUnderstandingSuccess,
@@ -169,20 +164,23 @@ export default function Home() {
     setContentConsentUI(getContentConsent());
   }, []);
 
-  // 学科判断：只在点击「帮我整理」时判断一次；输入过程中不发请求。
-  const detectSubjectOnce = async (text: string) => {
+  // 学科判断：只在点击「整理成家长反馈」时判断一次；输入过程中不发请求。
+  // 返回判断到的学科，便于调用方立刻用在标题里（state 更新是异步的）。
+  const detectSubjectOnce = async (text: string): Promise<string> => {
     const trimmed = text.trim();
-    if (trimmed.length < 3) { setDetectedSubject(""); return; }
+    if (trimmed.length < 3) { setDetectedSubject(""); return ""; }
     try {
       const res = await fetch("/api/detect-subject", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: trimmed }),
       });
-      if (!res.ok) return;
+      if (!res.ok) return "";
       const data = await res.json();
-      setDetectedSubject(data.subject || "");
-    } catch { /* silent */ }
+      const subject = normalizeFeedbackSubject(data.subject) || "";
+      setDetectedSubject(subject);
+      return subject;
+    } catch { return ""; }
   };
 
   // 输入变化后清空旧学科，避免拿到上一次内容的判断结果。
@@ -442,8 +440,8 @@ export default function Home() {
     if (!inputTrim) return;
     const understandingStart = Date.now();
 
-    // 点击「帮我整理」时判断一次学科；理解结果自带学科时以理解结果为准（见 feedbackSubject）。
-    void detectSubjectOnce(inputTrim);
+    // 点击「整理成家长反馈」时判断一次学科；理解结果自带学科时以理解结果为准。
+    // （具体在拿到理解结果后再决定是否需要补一次判断，见下方）
 
     if (!opts.isRetry) {
       trackValidInputStart({
@@ -492,7 +490,21 @@ export default function Home() {
       setPerformanceSelections({});
       setPerformanceCustom("");
       understoodSigRef.current = inputTrim;
-      setCurrentView("understand");
+      // 简化流程：理解完成直接生成，不再强制停在「阿力理解到」确认页。
+      // 需要核对时，结果页顶部有折叠摘要可展开修改。
+      // 标题学科：优先用理解结果；理解没给出时补一次判断（关键词命中零成本）。
+      let titleSubject = normalizeFeedbackSubject(result.subject) || "";
+      if (!titleSubject) titleSubject = await detectSubjectOnce(inputTrim);
+      setCurrentView("result");
+      runGeneration(
+        {
+          style: selectedStyle ?? undefined,
+          understanding: result,
+          supplement: undefined,
+        },
+        { flow: "understood" },
+        titleSubject,
+      );
 
       const fieldCount = [
         result.classContent.length > 0,
@@ -542,9 +554,9 @@ export default function Home() {
       if (!shouldContinue) return;
       confirmedShortTranscriptRef.current = inputTrim;
     }
-    // 相同输入已理解过（例如从 State B 返回仅更换写法）→ 直接回到理解确认，不重复调用模型。
+    // 相同输入已理解过（例如从结果页返回仅更换写法）→ 直接回到结果，不重复调用模型。
     if (understanding && understoodSigRef.current === inputTrim) {
-      setCurrentView("understand");
+      setCurrentView("result");
       return;
     }
     await runUnderstanding({ isRetry: false });
@@ -557,9 +569,10 @@ export default function Home() {
 
   // ==================== 三态：生成 ====================
 
-  const runGeneration = async (body: Record<string, unknown>, opts: { flow: "understood" | "direct" }) => {
+  const runGeneration = async (body: Record<string, unknown>, opts: { flow: "understood" | "direct" }, titleSubjectOverride?: string) => {
     const inputTrim = input.trim();
     if (!inputTrim) return;
+    const effectiveSubject = titleSubjectOverride ?? feedbackSubject;
 
     setLoading(true);
     setError("");
@@ -581,14 +594,14 @@ export default function Home() {
 
     try {
       setGeneratedText("");
-      setDraftText(withFeedbackDate("", lessonDate, feedbackSubject));
+      setDraftText(withFeedbackDate("", lessonDate, effectiveSubject));
       setCurrentView("result");
       let finalText = "";
       await streamFetch(body, (text) => {
         finalText = text;
-        setDraftText(withFeedbackDate(text, lessonDate, feedbackSubject));
+        setDraftText(withFeedbackDate(text, lessonDate, effectiveSubject));
       });
-      const formattedText = withFeedbackDate(normalizeWechatFeedback(finalText), lessonDate, feedbackSubject);
+      const formattedText = withFeedbackDate(normalizeWechatFeedback(finalText), lessonDate, effectiveSubject);
       setGeneratedText(formattedText);
       setDraftText(formattedText);
       if (abortRef.current) {
@@ -853,25 +866,31 @@ export default function Home() {
     if (typeof window !== "undefined") window.scrollTo({ top: 0 });
   };
 
-  // ==================== 参考写法 ====================
-  const handleSelectStyle = (id: WritingStyleId) => {
-    if (selectedStyle === id) return;
-    if (selectedStyle) {
-      trackTemplateChange(selectedStyle, id);
-    }
-    trackTemplateSelect(id, Date.now() - pageOpenTsRef.current);
+  // ==================== 参考写法（结果页 chips 使用） ====================
+
+  // 结果页：换一种说法（写法选择后置，选完立即按新写法重写）
+  const STYLE_CHIPS: { id: WritingStyleId; text: string }[] = [
+    { id: "natural", text: "自然亲切" },
+    { id: "concise", text: "更简短" },
+    { id: "detailed", text: "更详细" },
+    { id: "structured", text: "分条列清" },
+  ];
+
+  const handleResultStyle = (id: WritingStyleId) => {
+    if (selectedStyle === id || loading) return;
     setSelectedStyle(id);
+    trackTemplateSelect(id, Date.now() - pageOpenTsRef.current);
+    const facts = resolveUnderstandingForGenerate();
+    if (!facts) return;
+    runGeneration(
+      { style: id, understanding: facts, focus: focus ?? undefined, supplement: supplement.trim() || undefined },
+      { flow: "understood" },
+    );
   };
 
-  const handleCancelStyle = () => {
-    if (selectedStyle) {
-      trackTemplateCancel(selectedStyle);
-      setSelectedStyle(null);
-    }
+  const scrollToStyles = () => {
+    document.getElementById("result-styles")?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
-
-  const handleStyleSectionView = () => trackTemplateSectionView();
-  const handleStyleSwipe = (id: WritingStyleId) => trackTemplateSwipe(id);
 
   // ==================== 设置页 ====================
   if (currentView === "settings") {
@@ -935,35 +954,18 @@ export default function Home() {
               </div>
             </Card>
 
-            <div className="mx-5 mt-4 flex items-center justify-between gap-3 rounded-lg border border-primary/20 bg-primary/[0.06] px-4 py-3">
-              <span className="flex min-w-0 items-center gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                  <ClipboardPaste className="h-[18px] w-[18px]" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium text-foreground">有课堂录音总结？</span>
-                  <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">直接粘贴到上面的输入框即可</span>
-                </span>
-              </span>
-              <span className="flex shrink-0 items-center gap-2">
-                <button type="button" onClick={pasteFromClipboard} className="rounded-md border border-primary/25 bg-background px-3 py-2 text-[13px] font-semibold text-primary">
+            {/* 录音总结：一句话轻提示，不再占一张卡 */}
+            <div className="mx-5 mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>有课堂录音总结？</span>
+              <span className="flex items-center gap-3">
+                <button type="button" onClick={pasteFromClipboard} className="font-medium text-primary">
                   粘贴
                 </button>
-                <button type="button" onClick={openTranscriptHelp} className="flex items-center text-[13px] font-medium text-primary">
-                  怎么获取？
-                  <ChevronRight className="h-4 w-4" />
+                <button type="button" onClick={openTranscriptHelp} className="text-primary/80">
+                  怎么获取
                 </button>
               </span>
             </div>
-
-            {/* 参考写法：输入之后的可选补充 */}
-            <WritingStyles
-              selectedId={selectedStyle}
-              onSelect={handleSelectStyle}
-              onCancel={handleCancelStyle}
-              onSectionView={handleStyleSectionView}
-              onSwipe={handleStyleSwipe}
-            />
 
             {/* 错误提示 */}
             {error && (
@@ -972,12 +974,13 @@ export default function Home() {
               </div>
             )}
 
-            {/* 底部主按钮：帮我整理 → 理解 */}
+            {/* 底部主按钮：一次点击 = 理解 + 生成 */}
             <GenerateButton
               loading={understandingLoading}
               disabled={understandingLoading || loading || !input.trim()}
               onClick={handleUnderstand}
-              loadingLabel={isTranscript ? "正在整理这节课..." : "正在理解..."}
+              label="整理成家长反馈"
+              loadingLabel={isTranscript ? "正在整理这节课..." : "正在整理..."}
             />
 
           </>
@@ -1088,11 +1091,34 @@ export default function Home() {
               onToggleSummary={() => setSummaryOpen((o) => !o)}
               onFieldChange={handleUnderstandingFieldChange}
               onFocusChange={handleFocusChange}
-              onStyleChange={goHomePreserving}
+              onStyleChange={scrollToStyles}
               onRegenerate={handleRegenerate}
               onCopy={handleCopy}
               onCopySection={handleCopySection}
             />
+
+            {/* 换一种说法：写法选择放在结果之后，选完立即重写 */}
+            {draftText && !loading && !factsDirty && (
+              <div id="result-styles" className="px-4 pb-1 pt-4">
+                <p className="mb-2 text-xs text-muted-foreground">换一种说法</p>
+                <div className="flex flex-wrap gap-2">
+                  {STYLE_CHIPS.map((chip) => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      onClick={() => handleResultStyle(chip.id)}
+                      className={
+                        selectedStyle === chip.id
+                          ? "rounded-full border border-primary/40 bg-primary/[0.08] px-3 py-1.5 text-[13px] font-medium text-primary"
+                          : "rounded-full border border-border px-3 py-1.5 text-[13px] text-muted-foreground hover:border-primary/30 hover:text-foreground"
+                      }
+                    >
+                      {chip.text}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* 快捷修改：作用于当前编辑后的草稿 */}
             {draftText && !loading && !factsDirty && (

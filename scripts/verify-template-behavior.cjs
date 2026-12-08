@@ -116,8 +116,14 @@ assert.ok(pageSource.includes("onClick={pasteFromClipboard}"), "Web 录音总结
 assert.ok(pageSource.includes("style: selectedStyle ?? undefined"), "生成请求必须只发送写法 ID");
 assert.ok(!pageSource.includes("style.full"), "页面不得把模板全文放入生成请求");
 assert.ok(
-  pageSource.indexOf("{/* 输入卡片 */}") < pageSource.indexOf("{/* 参考写法：输入之后的可选补充 */}"),
-  "Web 首页必须先输入课堂记录，再展示可选参考写法",
+  !pageSource.includes("WritingStyles"),
+  "参考写法卡片不再出现在首页（改到结果页以「换一种说法」提供）",
+);
+assert.ok(pageSource.includes('label="整理成家长反馈"'), "首页主按钮文案必须是「整理成家长反馈」");
+assert.ok(pageSource.includes("换一种说法"), "结果页必须提供「换一种说法」入口");
+assert.ok(
+  pageSource.includes("理解完成直接生成，不再强制停在"),
+  "理解成功后必须直接进入结果，不再强制停在事实确认页",
 );
 assert.ok(pageSource.includes('audience: understanding?.audience ?? "individual"'), "Web 整理时必须保留已选授课对象，未选择时默认一对一");
 assert.ok(pageSource.includes("onAudienceChange={handleAudienceChange}"), "Web 必须把老师选择的授课形式传入理解页");
