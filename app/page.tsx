@@ -88,6 +88,28 @@ function noteSummary(text: string): string {
   return collapsed.length > 60 ? `${collapsed.slice(0, 60)}…` : collapsed;
 }
 
+const NEXT_CLASS_KEY = "ali_next_class";
+
+/** 读取上一次的「下节课」内容，超过 14 天视为过期。 */
+function readNextClassHint(): { text: string; subject: string } | null {
+  try {
+    const raw = localStorage.getItem(NEXT_CLASS_KEY);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as { text?: string; subject?: string; savedAt?: number };
+    if (!value?.text) return null;
+    if (Date.now() - (value.savedAt ?? 0) > 14 * 24 * 60 * 60 * 1000) return null;
+    return { text: value.text.slice(0, 60), subject: value.subject ?? "" };
+  } catch { return null; }
+}
+
+function writeNextClassHint(text: string, subject: string) {
+  try {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    localStorage.setItem(NEXT_CLASS_KEY, JSON.stringify({ text: trimmed.slice(0, 60), subject, savedAt: Date.now() }));
+  } catch { /* ignore */ }
+}
+
 export default function Home() {
   // 视图
   const [currentView, setCurrentView] = useState<View>("home");
@@ -122,8 +144,12 @@ export default function Home() {
   const [creditRefreshKey, setCreditRefreshKey] = useState(0);
   const operationIdRef = useRef(newOperationId());
 
-  // 学科检测（点击「帮我整理」时判断一次）
+  // 学科检测（点击「整理成家长反馈」时判断一次）
   const [detectedSubject, setDetectedSubject] = useState("");
+
+  // 上次课说好的「下节课」内容，下次打开自动带出
+  const [nextClassHint, setNextClassHint] = useState<{ text: string; subject: string } | null>(null);
+  const [hintDismissed, setHintDismissed] = useState(false);
 
   // 设置
   const [studentNames, setStudentNames] = useState("");
@@ -162,6 +188,7 @@ export default function Home() {
   useEffect(() => {
     setStudentNames(localStorage.getItem("studentNames") || "");
     setContentConsentUI(getContentConsent());
+    setNextClassHint(readNextClassHint());
   }, []);
 
   // 学科判断：只在点击「整理成家长反馈」时判断一次；输入过程中不发请求。
@@ -608,6 +635,12 @@ export default function Home() {
         await trackGenerateError("用户取消", "cancelled");
       } else {
         trackGenerateComplete(formattedText, iterationRef.current, selectedStyle);
+        // 记住这次说的「下节课」，下次打开自动带出
+        const factsForHint = (body as { understanding?: UnderstandingResult }).understanding;
+        if (factsForHint?.nextClass) {
+          writeNextClassHint(factsForHint.nextClass, effectiveSubject);
+          setNextClassHint(readNextClassHint());
+        }
         setCreditRefreshKey((key) => key + 1);
       }
     } catch (e) {
@@ -866,6 +899,22 @@ export default function Home() {
     if (typeof window !== "undefined") window.scrollTo({ top: 0 });
   };
 
+  // 把上次说好的「下节课」带进输入框
+  const useNextClassHint = () => {
+    if (!nextClassHint) return;
+    const seed = `上次课说好这节课${nextClassHint.text.replace(/^(下次课?|下节课?|下回)\s*/, "")}`;
+    setInput((prev) => (prev.trim() ? prev : `${seed}。`));
+    setHintDismissed(true);
+  };
+
+  // 复制后「再写一份」：清空本次、保留学科与日期习惯，回到首页并带出下节课内容
+  const handleWriteAnother = () => {
+    setInput("");
+    handleNew();
+    setHintDismissed(false);
+    if (typeof window !== "undefined") window.scrollTo({ top: 0 });
+  };
+
   // ==================== 参考写法（结果页 chips 使用） ====================
 
   // 结果页：换一种说法（写法选择后置，选完立即按新写法重写）
@@ -953,6 +1002,23 @@ export default function Home() {
                 </span>
               </div>
             </Card>
+
+            {/* 上次课说好的下节课：自动带出，一键填入 */}
+            {nextClassHint && !hintDismissed && !input.trim() && (
+              <div className="mx-5 mt-3 flex items-center justify-between gap-2 rounded-lg border border-primary/20 bg-primary/[0.05] px-3 py-2">
+                <span className="min-w-0 truncate text-xs text-muted-foreground">
+                  上次说好这节课<span className="font-medium text-foreground">{nextClassHint.text.replace(/^(下次课?|下节课?|下回)\s*/, "")}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-2">
+                  <button type="button" onClick={useNextClassHint} className="text-xs font-semibold text-primary">
+                    带进输入
+                  </button>
+                  <button type="button" onClick={() => setHintDismissed(true)} aria-label="忽略" className="text-xs text-muted-foreground/60">
+                    ✕
+                  </button>
+                </span>
+              </div>
+            )}
 
             {/* 录音总结：一句话轻提示，不再占一张卡 */}
             <div className="mx-5 mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -1117,6 +1183,19 @@ export default function Home() {
                     </button>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {/* 复制后：直接开下一份 */}
+            {copied && !loading && (
+              <div className="px-4 pt-4">
+                <button
+                  type="button"
+                  onClick={handleWriteAnother}
+                  className="w-full rounded-xl border border-primary/30 bg-primary/[0.06] py-3 text-sm font-medium text-primary"
+                >
+                  再写一份（下一个学生 / 下一节课）
+                </button>
               </div>
             )}
 
