@@ -14,7 +14,10 @@ function expandTranscript(item) {
 
 function fieldText(result, field) {
   if (field === "classContent") return (result.classContent || []).join("；");
-  if (field === "performance") return result.performanceNote || "";
+  // 表现事实由「标签 + 说明」共同表达，两者任一命中即视为抽到；都为空时返回空串。
+  if (field === "performance") {
+    return [(result.performanceTags || []).join("；"), result.performanceNote || ""].filter(Boolean).join("；");
+  }
   return result[field] || "";
 }
 
