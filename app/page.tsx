@@ -11,6 +11,7 @@ import DraftView from "./components/DraftView";
 import QuickActions from "./components/QuickActions";
 import SettingsPage from "./components/SettingsPage";
 import TranscriptHelpSheet from "./components/TranscriptHelpSheet";
+import FeedbackSheet from "./components/FeedbackSheet";
 import CreditPanel from "./components/CreditPanel";
 import Toast from "./components/Toast";
 import { type WritingStyleId, getStyleLabel } from "@/lib/writing-styles";
@@ -157,6 +158,7 @@ export default function Home() {
   // 内容保存需由用户在设置中主动开启。
   const [contentConsent, setContentConsentUI] = useState(false);
   const [transcriptHelpOpen, setTranscriptHelpOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   // 参考写法
   const [selectedStyle, setSelectedStyle] = useState<WritingStyleId | null>(null);
@@ -1049,6 +1051,16 @@ export default function Home() {
               loadingLabel={isTranscript ? "正在整理这节课..." : "正在整理..."}
             />
 
+            <div className="mt-3 text-center">
+              <button
+                type="button"
+                onClick={() => setFeedbackOpen(true)}
+                className="text-xs text-muted-foreground underline-offset-4 hover:underline"
+              >
+                用着有不顺的地方？跟我说
+              </button>
+            </div>
+
           </>
         ) : currentView === "understand" ? (
           <>
@@ -1199,6 +1211,16 @@ export default function Home() {
               </div>
             )}
 
+            <div className="px-4 pb-2 pt-5 text-center">
+              <button
+                type="button"
+                onClick={() => setFeedbackOpen(true)}
+                className="text-xs text-muted-foreground underline-offset-4 hover:underline"
+              >
+                这次写得不准？跟我说
+              </button>
+            </div>
+
             {/* 快捷修改：作用于当前编辑后的草稿 */}
             {draftText && !loading && !factsDirty && (
               <QuickActions onAction={handleQuickAction} loading={loading} />
@@ -1208,6 +1230,12 @@ export default function Home() {
       </div>
 
       <TranscriptHelpSheet open={transcriptHelpOpen} onClose={() => setTranscriptHelpOpen(false)} />
+
+      <FeedbackSheet
+        open={feedbackOpen}
+        onClose={() => setFeedbackOpen(false)}
+        page={currentView === "result" ? "result" : "home"}
+      />
 
       {/* Toast */}
       <Toast message={toast} visible={!!toast} onClose={() => setToast("")} />

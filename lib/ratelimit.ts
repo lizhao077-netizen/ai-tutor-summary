@@ -75,6 +75,47 @@ export function resetSubjectFallbackBudget() {
   subjectDailyResetAt = nowMs() + 24 * 60 * 60 * 1000;
 }
 
+// ─── 意见反馈的独立预算 ───
+// 反馈与生成共用额度会让刚做完几份反馈的老师发不出意见，
+// 因此单独计数：同一个 IP 每分钟 3 条、每天 20 条。
+const feedbackRequests = new Map<string, { count: number; resetAt: number }>();
+const FEEDBACK_PER_MIN = 3;
+const FEEDBACK_PER_DAY = 20;
+let feedbackDailyTotal = 0;
+let feedbackDailyResetAt = Date.now() + 24 * 60 * 60 * 1000;
+
+export function checkFeedbackRateLimit(ip: string): { allowed: boolean; message?: string } {
+  const now = nowMs();
+  if (now > feedbackDailyResetAt) {
+    feedbackDailyTotal = 0;
+    feedbackDailyResetAt = now + 24 * 60 * 60 * 1000;
+  }
+  if (feedbackDailyTotal >= FEEDBACK_PER_DAY) {
+    return { allowed: false, message: "今天收到的意见已经很多了，明天再发给我吧" };
+  }
+
+  const entry = feedbackRequests.get(ip);
+  if (!entry || now > entry.resetAt) {
+    feedbackRequests.set(ip, { count: 1, resetAt: now + 60_000 });
+    feedbackDailyTotal++;
+    return { allowed: true };
+  }
+  if (entry.count >= FEEDBACK_PER_MIN) {
+    const retryAfter = Math.ceil((entry.resetAt - now) / 1000);
+    return { allowed: false, message: `发得有点快，${retryAfter} 秒后再试一次` };
+  }
+  entry.count++;
+  feedbackDailyTotal++;
+  return { allowed: true };
+}
+
+/** 仅供测试与运维重置使用。 */
+export function resetFeedbackRateLimit() {
+  feedbackRequests.clear();
+  feedbackDailyTotal = 0;
+  feedbackDailyResetAt = nowMs() + 24 * 60 * 60 * 1000;
+}
+
 export function resetDailyQuota() {
   dailyTotal = 0;
   dailyResetAt = nowMs() + 24 * 60 * 60 * 1000;

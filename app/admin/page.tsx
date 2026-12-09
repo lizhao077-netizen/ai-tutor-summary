@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import AdminStats from "../components/AdminStats";
 import AdminRecords from "../components/AdminRecords";
 import CreditCodesPanel from "../components/CreditCodesPanel";
+import AdminFeedback from "../components/AdminFeedback";
 import PasswordGate from "../components/PasswordGate";
 
 interface StatsData {
@@ -19,7 +20,7 @@ interface StatsData {
   correctCount: number;
 }
 
-type Tab = "overview" | "records" | "codes";
+type Tab = "overview" | "records" | "codes" | "feedback";
 
 const PASSWORD_KEY = "admin_access_password";
 
@@ -104,7 +105,7 @@ export default function AdminPage() {
           <div>
             <h1 className="text-xl font-bold">数据后台</h1>
             <p className="text-xs text-gray-400 mt-0.5">
-              {tab === "overview" ? "今日数据概览（30 秒自动刷新）" : tab === "records" ? "详细生成记录" : "卡密管理"}
+              {tab === "overview" ? "今日数据概览（30 秒自动刷新）" : tab === "records" ? "详细生成记录" : tab === "codes" ? "卡密管理" : "用户意见"}
             </p>
           </div>
           {tab === "overview" && (
@@ -149,6 +150,16 @@ export default function AdminPage() {
           >
             卡密管理
           </button>
+          <button
+            onClick={() => setTab("feedback")}
+            className={`flex-1 py-2 text-sm rounded-md transition-colors ${
+              tab === "feedback"
+                ? "bg-white text-gray-800 shadow-sm"
+                : "text-gray-400 hover:text-gray-600"
+            }`}
+          >
+            意见
+          </button>
         </div>
 
         {passwordError && (
@@ -167,8 +178,10 @@ export default function AdminPage() {
           ) : null
         ) : tab === "records" ? (
           <AdminRecords password={password} />
-        ) : (
+        ) : tab === "codes" ? (
           <CreditCodesPanel password={password} />
+        ) : (
+          <AdminFeedback password={password} />
         )}
       </div>
     </div>
