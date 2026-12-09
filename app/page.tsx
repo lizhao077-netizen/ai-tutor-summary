@@ -517,7 +517,7 @@ export default function Home() {
       setPerformanceSelections({});
       setPerformanceCustom("");
       understoodSigRef.current = inputTrim;
-      // 简化流程：理解完成直接生成，不再强制停在「阿力理解到」确认页。
+      // 简化流程：理解完成直接生成，不再强制停在「我理解到」确认页。
       // 需要核对时，结果页顶部有折叠摘要可展开修改。
       // 标题学科：优先用理解结果；理解没给出时补一次判断（关键词命中零成本）。
       let titleSubject = normalizeFeedbackSubject(result.subject) || "";
@@ -1067,7 +1067,7 @@ export default function Home() {
               </div>
             ) : understandingFailed ? (
               <div className="px-4 pb-28">
-                <h2 className="text-sm font-semibold">阿力理解到</h2>
+                <h2 className="text-sm font-semibold">我理解到</h2>
                 <div className="mt-2 rounded-lg bg-muted/50 px-3 py-2">
                   <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{noteSummary(input)}</p>
                 </div>

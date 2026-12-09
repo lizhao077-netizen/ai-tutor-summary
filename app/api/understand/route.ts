@@ -9,7 +9,7 @@ import { extractUnderstanding } from "@/lib/understanding-extractor";
 export const maxDuration = 120;
 
 /**
- * 结构化事实抽取（三态流程 State B「阿力理解到」）。
+ * 结构化事实抽取（三态流程 State B「我理解到」）。
  *
  * - 只做抽取，不持久化任何原始课堂内容（本路由不写数据库）。
  * - 只消耗单 IP 频率限制，不消耗每日生成配额：每日配额被解释为「成品反馈」配额，

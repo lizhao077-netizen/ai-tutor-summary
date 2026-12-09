@@ -1,5 +1,5 @@
 <view class="uv">
-  <view class="uv-heading">阿力理解到</view>
+  <view class="uv-heading">我理解到</view>
   <view wx:if="{{isTranscript}}" class="uv-source">根据课堂转写整理</view>
   <picker mode="date" value="{{lessonDate}}" bindchange="onLessonDateChange"><view class="uv-date"><text>上课日期</text><text wx:if="{{subject}}" class="uv-date-subject">{{subject}}</text><text class="uv-date-value">{{lessonDateLabel}}</text><text wx:if="{{lessonDateIsToday}}" class="uv-date-today">今天</text><text class="uv-date-arrow">⌄</text></view></picker>
   <view class="uv-note">

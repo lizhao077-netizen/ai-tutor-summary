@@ -172,14 +172,14 @@ Page({
 
   onShareAppMessage() {
     return {
-      title: "阿力课后反馈",
+      title: "课后反馈助手",
       path: "/pages/index/index",
     };
   },
 
   onShareTimeline() {
     return {
-      title: "阿力课后反馈",
+      title: "课后反馈助手",
       query: "",
     };
   },

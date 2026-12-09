@@ -38,7 +38,7 @@
     <view wx:if="{{understandingLoading}}" class="understand-loading"><view>{{isTranscript ? '正在整理这节课…' : '正在理解课堂记录…'}}</view><view wx:if="{{isTranscript}}" class="understand-loading-sub">会从课堂转写中找出适合写给家长的信息。</view></view>
 
     <view wx:elif="{{understandingFailed}}" class="understand-fail">
-      <view class="understand-heading">阿力理解到</view>
+      <view class="understand-heading">我理解到</view>
       <view class="understand-note">{{inputSummary}}</view>
       <view class="understand-fail-body">
         <view class="understand-fail-title">这次没整理好</view>
@@ -69,7 +69,7 @@
     <view class="transcript-help-sheet" catchtap="noop">
       <view class="transcript-help-header"><text class="transcript-help-title">怎么获取课堂转写？</text><text class="transcript-help-close" bindtap="onTranscriptHelpClose">×</text></view>
       <view class="transcript-help-section"><view class="transcript-help-heading">先看看手机录音机</view><view class="transcript-help-body">很多手机自带的录音机支持转文字。上课时录音，下课后生成文字，再复制全文粘贴到这里。</view></view>
-      <view class="transcript-help-section"><view class="transcript-help-heading">也可以使用其他转写工具</view><view class="transcript-help-body">1. 使用飞书妙记等工具开始录音\n2. 下课后生成课堂转写\n3. 复制全文，回到阿力粘贴</view><view class="transcript-help-note">讯飞听见等其他转写工具也可以。</view></view>
+      <view class="transcript-help-section"><view class="transcript-help-heading">也可以使用其他转写工具</view><view class="transcript-help-body">1. 使用飞书妙记等工具开始录音\n2. 下课后生成课堂转写\n3. 复制全文，回到这里粘贴</view><view class="transcript-help-note">讯飞听见等其他转写工具也可以。</view></view>
       <button class="btn btn-primary btn-lg btn-block transcript-help-done" bindtap="onTranscriptHelpClose">知道了</button>
     </view>
   </view>

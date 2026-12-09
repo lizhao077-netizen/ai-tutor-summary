@@ -19,7 +19,7 @@ export default function Header({ onSettingsClick, showBack, onBack }: Props) {
           </Button>
         )}
       </div>
-      <h1 className="text-center text-xl font-semibold tracking-normal">阿力课后反馈</h1>
+      <h1 className="text-center text-xl font-semibold tracking-normal">课后反馈助手</h1>
       <div>
         {!showBack && (
         <Button

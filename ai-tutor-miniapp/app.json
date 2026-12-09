@@ -4,7 +4,7 @@
     "pages/settings/settings"
   ],
   "window": {
-    "navigationBarTitleText": "阿力课后反馈",
+    "navigationBarTitleText": "课后反馈助手",
     "navigationBarBackgroundColor": "#ffffff",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#ffffff"

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "阿力课后反馈",
+  title: "课后反馈助手",
   description: "帮助老师整理课后反馈，方便发送给家长",
 };
 

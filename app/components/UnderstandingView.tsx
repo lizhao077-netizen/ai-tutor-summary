@@ -31,13 +31,13 @@ interface Props {
   onSubmit: () => void;
 }
 
-/** State B：阿力理解到 — 事实核对确认。轻量标题、紧凑原始记录摘要、五行就地编辑、课堂表现选择、补充说明与写法状态行。 */
+/** State B：我理解到 — 事实核对确认。轻量标题、紧凑原始记录摘要、五行就地编辑、课堂表现选择、补充说明与写法状态行。 */
 export default function UnderstandingView(props: Props) {
   const [supplementOpen, setSupplementOpen] = useState(false);
 
   return (
     <section className="px-4 pb-28">
-      <h2 className="text-sm font-semibold">阿力理解到</h2>
+      <h2 className="text-sm font-semibold">我理解到</h2>
       {props.isTranscript && (
         <p className="mt-1 text-xs text-muted-foreground">根据课堂转写整理</p>
       )}

@@ -76,7 +76,7 @@ export default function CreditCodesPanel({ password }: { password: string }) {
     if (!grant) return;
     const benefit = grant.kind === "credits" ? `${grant.value} 次反馈生成` : `${grant.value} 天使用期（首次兑换开始计算）`;
     try {
-      await navigator.clipboard.writeText(`阿力课后反馈卡密：${code}\n可用额度：${benefit}\n打开 https://aikehou.top，点击首页的卡密入口兑换。卡密可在网页和小程序共用，请妥善保管。`);
+      await navigator.clipboard.writeText(`课后反馈助手卡密：${code}\n可用额度：${benefit}\n打开 https://aikehou.top，点击首页的卡密入口兑换。卡密可在网页和小程序共用，请妥善保管。`);
     } catch {
       setError("复制失败，请手动选中卡密复制");
     }

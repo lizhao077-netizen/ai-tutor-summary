@@ -40,7 +40,7 @@ export default function TranscriptHelpSheet({ open, onClose }: Props) {
               <ol className="mt-1 space-y-1 text-muted-foreground">
                 <li>1. 使用飞书妙记等工具开始录音</li>
                 <li>2. 下课后生成课堂转写</li>
-                <li>3. 复制全文，回到阿力粘贴</li>
+                <li>3. 复制全文，回到这里粘贴</li>
               </ol>
               <p className="mt-2 text-xs text-muted-foreground">讯飞听见等其他转写工具也可以。</p>
             </div>
