@@ -7,6 +7,7 @@ const CARD_KEY = "ali_credit_code";
 export type CreditStatusResponse = {
   enabled: boolean;
   freeCredits?: number;
+  trialDaysLeft?: number;
   card?: { kind: "credits" | "days"; remaining: number; expiresAt: string | null; active: boolean } | null;
 };
 

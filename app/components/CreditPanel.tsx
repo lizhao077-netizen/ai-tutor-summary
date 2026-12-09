@@ -28,13 +28,16 @@ export default function CreditPanel({ forceOpen, onClose, refreshKey }: Props) {
   if (!status?.enabled && !forceOpen) return null;
   const card = status?.card;
   const free = status?.freeCredits ?? 0;
-  const exhausted = status?.enabled && !card?.active && free === 0;
-  const label = card?.kind === "days" && card.active
-    ? `有效至 ${new Date(card.expiresAt!).toLocaleDateString("zh-CN")}`
-    : card?.kind === "credits" && card.active
-      // 免费额度优先扣，两种余额并存时都显示，避免看起来像在扣卡
-      ? (free > 0 ? `免费剩余 ${free} 次 · 卡密剩余 ${card.remaining} 次` : `卡密剩余 ${card.remaining} 次`)
-      : `免费剩余 ${free} 次`;
+  const trialDays = status?.trialDaysLeft ?? 0;
+  const exhausted = status?.enabled && !card?.active && free === 0 && trialDays === 0;
+  const label = trialDays > 0
+    ? `试用中 · 还剩 ${trialDays} 天`
+    : card?.kind === "days" && card.active
+      ? `有效至 ${new Date(card.expiresAt!).toLocaleDateString("zh-CN")}`
+      : card?.kind === "credits" && card.active
+        // 免费额度优先扣，两种余额并存时都显示，避免看起来像在扣卡
+        ? (free > 0 ? `免费剩余 ${free} 次 · 卡密剩余 ${card.remaining} 次` : `卡密剩余 ${card.remaining} 次`)
+        : `免费剩余 ${free} 次`;
 
   const close = () => { setOpen(false); setError(""); setCopiedContact(false); onClose(); };
   const copyContact = async () => {

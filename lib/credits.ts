@@ -11,6 +11,8 @@ export type CreditCard = {
 export type CreditStatus = {
   enabled: true;
   freeCredits: number;
+  /** 试用期剩余天数；0 表示试用已结束或未开始。 */
+  trialDaysLeft: number;
   card: CreditCard | null;
 };
 
@@ -59,9 +61,9 @@ export function isOperationId(value: unknown): value is string {
 export async function getCreditStatus(clientId: string, codeHash: string | null): Promise<CreditStatus> {
   const db = getSupabaseAdmin();
   const { data: deviceData, error: deviceError } = await db.from("credit_devices")
-    .select("credits").eq("client_id", clientId).maybeSingle();
+    .select("credits,trial_ends_at").eq("client_id", clientId).maybeSingle();
   if (deviceError) throw deviceError;
-  const device = deviceData as unknown as { credits: number } | null;
+  const device = deviceData as unknown as { credits: number; trial_ends_at: string | null } | null;
 
   let card: CreditCard | null = null;
   if (codeHash) {
@@ -86,7 +88,11 @@ export async function getCreditStatus(clientId: string, codeHash: string | null)
       };
     }
   }
-  return { enabled: true, freeCredits: device?.credits ?? 5, card };
+  const trialEndsAt = device?.trial_ends_at ? new Date(device.trial_ends_at).getTime() : 0;
+  const trialDaysLeft = trialEndsAt > Date.now()
+    ? Math.max(1, Math.ceil((trialEndsAt - Date.now()) / (24 * 60 * 60 * 1000)))
+    : 0;
+  return { enabled: true, freeCredits: device?.credits ?? 5, trialDaysLeft, card };
 }
 
 export async function activateCreditCode(code: string): Promise<CreditCard | null> {

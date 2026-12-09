@@ -3,9 +3,13 @@ begin;
 create table if not exists public.credit_devices (
   client_id uuid primary key,
   credits integer not null default 5 check (credits >= 0),
+  -- 新设备自动获得 7 天不限次试用；试用期不消耗任何余额，到期后回落到次数逻辑。
+  trial_ends_at timestamptz not null default (now() + interval '7 days'),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table public.credit_devices
+  add column if not exists trial_ends_at timestamptz not null default (now() + interval '7 days');
 
 create table if not exists public.credit_codes (
   code_hash text primary key check (code_hash ~ '^[0-9a-f]{64}$'),
@@ -25,13 +29,18 @@ create table if not exists public.credit_operations (
   client_id uuid not null references public.credit_devices(client_id),
   facts_hash text not null check (facts_hash ~ '^[0-9a-f]{64}$'),
   code_hash text references public.credit_codes(code_hash),
-  source text not null check (source in ('free', 'card', 'days')),
+  source text not null check (source in ('free', 'card', 'days', 'trial')),
   status text not null check (status in ('reserved', 'completed', 'released')),
   reserved_at timestamptz not null default now(),
   finished_at timestamptz
 );
 create index if not exists credit_operations_stale_idx
   on public.credit_operations(client_id, reserved_at) where status = 'reserved';
+
+-- 已存在的库需要重建约束，才能接受 'trial' 来源
+alter table public.credit_operations drop constraint if exists credit_operations_source_check;
+alter table public.credit_operations add constraint credit_operations_source_check
+  check (source in ('free', 'card', 'days', 'trial'));
 
 alter table public.credit_devices enable row level security;
 alter table public.credit_codes enable row level security;
@@ -116,7 +125,15 @@ begin
     delete from public.credit_operations where id = p_operation_id;
   end if;
 
-  -- 1) 有效期内的天数卡：不消耗任何余额，先判它，免费额度才能留到窗口结束后用。
+  -- 1) 新设备 7 天试用：不消耗任何余额，先判它。
+  if v_source is null then
+    select * into v_device from public.credit_devices where client_id = p_client_id for update;
+    if v_device.trial_ends_at is not null and v_device.trial_ends_at > now() then
+      v_source := 'trial';
+    end if;
+  end if;
+
+  -- 2) 有效期内的天数卡：不消耗任何余额，先判它，免费额度才能留到窗口结束后用。
   if p_code_hash is not null then
     select * into v_card from public.credit_codes where code_hash = p_code_hash for update;
     if not found or v_card.activated_at is null then
